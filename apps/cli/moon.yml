@@ -1,0 +1,6 @@
+tasks:
+  build:
+    command: odin
+    args: [build, ., "-out:../../build/cnc"]
+    options:
+      cache: false

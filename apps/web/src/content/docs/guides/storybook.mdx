@@ -1,0 +1,42 @@
+---
+title: Storybook & Margin
+description: Run the native CNC Storybook catalog and the Margin manuscript reader via Moonrepo.
+---
+
+Margin and Storybook use the CNC desktop host and SDL_GPU canvas.
+
+## CNC Storybook (`apps/storybook`)
+
+```sh
+moon run storybook:run
+```
+
+Storybook lets you exercise widgets and `Scaffold` outside any domain app:
+
+- **Catalog stories:** Switch between `Button`, `Tabs`, and `Scaffold`. Switching stories stops the active preview child actor and starts a fresh instance with an empty event trace.
+- **Live style comparison:** Toggle between **Stock** (`style.DEFAULT`) and **Indigo** (`alternate_style()`) without resetting the preview actor.
+- **Viewport presets:** Test `520`, `760`, and `1024` logical-unit viewports inside the window to inspect drawer transitions across the `660` and `904` thresholds.
+- **State Inspector:** Displays the current `Actor` ID, live snapshot summary, focused control, and a scrollable ring buffer (`[64]Trace`) of every `Scene_Event` and resulting snapshot—including blocked events on disabled controls.
+- **Keyboard focus:** Click inside the preview or click **Focus preview** to send keyboard events directly to the previewed story. `Escape` closes an open drawer first, then returns focus to the Storybook chrome.
+
+## Margin (`apps/margin`)
+
+```sh
+moon run margin:run
+```
+
+Margin is a read-only manuscript reader that demonstrates CNC in a real multi-panel desktop app:
+
+- Uses `Scaffold` with `.Top`, `.Navigation`, `.Inspector`, and `.Status` slots.
+- Supports all three presets (`1`, `2`, `3` or toolbar buttons).
+- Displays a chapter list in `Navigation`, typeset manuscript text (`Newsreader.ttf`) in `Content`, and `Scene` / `Notebook` tabs in `Inspector`.
+
+## Component catalog
+
+Build Storybook and launch it with `--catalog` to try forms, overlays, tables,
+and scoped themes.
+
+```sh
+moon run storybook:build
+./build/storybook --catalog
+```

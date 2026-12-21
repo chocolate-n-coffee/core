@@ -1,0 +1,42 @@
+---
+title: Button
+description: Headless button geometry, pointer press/release activation, keyboard focus, and disabled guards.
+---
+
+import ComponentPreview from '../../../components/ComponentPreview.astro';
+import ButtonDemo from '../../../components/ButtonDemo.astro';
+
+`core.button` emits a headless `Control` with `role = .Button`. Hit testing, press/release capture, keyboard `Enter`/`Space` activation, and `disabled` guards live entirely in `cnc_core`; `cnc_style` paints the final `Visual_State`.
+
+<ComponentPreview title="Button — Headless State & Style Contrast" badge="packages/domain/interaction/widget.odin">
+  <ButtonDemo slot="preview" />
+  <div slot="code">
+```odin
+run := core.button_size(metrics.button, measure, "Run action")
+toggle := core.button_size(metrics.button, measure, "Toggle disabled")
+
+append(out, core.button(
+	RUN_ACTION,
+	"Run action",
+	{x, y + 44, min(width, run.w), run.h},
+	disabled = snapshot.disabled,
+))
+append(out, core.button(
+	TOGGLE_ACTION,
+	"Toggle disabled",
+	{x, y + 56 + run.h, min(width, toggle.w), toggle.h},
+))
+```
+  </div>
+</ComponentPreview>
+
+## Sizing & construction
+
+- **`core.button_size(metrics.button, measurer, label)`** calculates `{w, h}` from measured text width + `2 * padding_x` and `max(min_height, text.h + 2 * padding_y)`.
+- **`core.button(id, label, bounds, disabled, selected)`** creates the `Control` using the exact rectangle used for both painting and hit testing.
+
+## Interaction semantics
+
+- **Pointer activation:** Pressing down sets `hovered`, `pressed`, and `focused` to the button's `ID`. Activation fires on `.Release` only if the pointer is still inside the same non-disabled control.
+- **Keyboard activation:** `Tab` / `Shift+Tab` moves focus across enabled controls (`focusable`). Pressing `Enter` or `Space` (non-repeat) emits `Widget_Event{.Activate, id, disabled}`.
+- **Disabled state:** Disabled controls are skipped by `next_focus` and reject activation while remaining visible to the painter via `Visual_State.disabled`.

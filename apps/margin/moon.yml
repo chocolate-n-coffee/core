@@ -1,0 +1,12 @@
+tasks:
+  build:
+    command: odin
+    args: [build, ., "-collection:cnc=../../packages", "-out:../../build/margin"]
+    options:
+      cache: false
+  run:
+    command: odin
+    args: [run, ., "-collection:cnc=../../packages", "-out:../../build/margin"]
+    options:
+      cache: false
+      runInCI: false

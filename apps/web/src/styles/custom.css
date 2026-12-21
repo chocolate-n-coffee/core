@@ -1,0 +1,273 @@
+/* ObsidianUI-inspired polish on top of starlight-theme-black */
+
+:root {
+  --cnc-surface: oklch(17.5% 0 0);
+  --cnc-surface-elevated: oklch(20.5% 0 0);
+  --cnc-grid-dot: oklch(30% 0 0 / 0.45);
+  --cnc-glow: oklch(98% 0 0 / 0.04);
+  --cnc-accent-indigo: oklch(62% 0.16 264);
+  --cnc-accent-indigo-soft: oklch(62% 0.16 264 / 0.14);
+}
+
+:root[data-theme='light'] {
+  --cnc-surface: oklch(98.5% 0 0);
+  --cnc-surface-elevated: oklch(100% 0 0);
+  --cnc-grid-dot: oklch(82% 0 0 / 0.7);
+  --cnc-glow: oklch(0% 0 0 / 0.03);
+  --cnc-accent-indigo: oklch(50% 0.19 264);
+  --cnc-accent-indigo-soft: oklch(50% 0.19 264 / 0.1);
+}
+
+/* Subtle ObsidianUI backdrop & hairline header */
+header.header {
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 65%, transparent) !important;
+  backdrop-filter: blur(12px);
+  background-color: color-mix(in oklab, var(--background) 84%, transparent) !important;
+}
+
+/* Hero refinement */
+.hero[data-layout='centered'] {
+  position: relative;
+  padding-block: 3.5rem 2rem;
+}
+
+.hero[data-layout='centered']::before {
+  content: '';
+  position: absolute;
+  inset: -4rem 10% auto;
+  height: 20rem;
+  pointer-events: none;
+  background: radial-gradient(ellipse 60% 50% at 50% 30%, var(--cnc-glow), transparent 75%);
+  z-index: -1;
+}
+
+/* ObsidianUI-style Preview / Code Card */
+.cnc-preview-card {
+  margin-block: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--background);
+  overflow: hidden;
+}
+
+.cnc-preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.625rem 0.875rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--cnc-surface);
+}
+
+.cnc-preview-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1875rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--background);
+}
+
+.cnc-tab-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-family: var(--sl-font);
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.3125rem 0.6875rem;
+  border-radius: calc(var(--radius) - 3px);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.cnc-tab-btn:hover {
+  color: var(--foreground);
+}
+
+.cnc-tab-btn[aria-selected='true'] {
+  background: var(--cnc-surface-elevated);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px oklch(0% 0 0 / 0.2);
+}
+
+.cnc-preview-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--sl-font-mono);
+  font-size: 0.72rem;
+  color: var(--muted-foreground);
+}
+
+.cnc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-family: var(--sl-font-mono);
+  font-size: 0.7rem;
+}
+
+.cnc-pill-dot {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: oklch(72% 0.19 152);
+}
+
+.cnc-preview-stage {
+  position: relative;
+  padding: 1.5rem;
+  background-color: var(--background);
+  background-image: radial-gradient(var(--cnc-grid-dot) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.cnc-preview-stage[data-compact='true'] {
+  padding: 1.25rem;
+}
+
+.cnc-preview-code {
+  display: none;
+}
+
+.cnc-preview-card[data-mode='code'] .cnc-preview-stage {
+  display: none;
+}
+
+.cnc-preview-card[data-mode='code'] .cnc-preview-code {
+  display: block;
+}
+
+.cnc-preview-code .expressive-code {
+  margin: 0 !important;
+}
+
+.cnc-preview-code .expressive-code .frame {
+  border: none !important;
+  border-radius: 0 !important;
+}
+
+/* Feature grid cards */
+.cnc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.875rem;
+  margin-block: 1.5rem;
+}
+
+.cnc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1.125rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 2px);
+  background: var(--cnc-surface);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+
+.cnc-card:hover {
+  border-color: var(--ring);
+  background: var(--cnc-surface-elevated);
+  transform: translateY(-1px);
+}
+
+.cnc-card-kicker {
+  font-family: var(--sl-font-mono);
+  font-size: 0.72rem;
+  color: var(--muted-foreground);
+  letter-spacing: 0.02em;
+}
+
+.cnc-card-title {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--foreground);
+  margin: 0;
+}
+
+.cnc-card-desc {
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+  margin: 0;
+}
+
+/* Interactive controls inside previews */
+.cnc-ctrl-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
+.cnc-ctrl-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-family: var(--sl-font-mono);
+  font-size: 0.72rem;
+  padding: 0.28rem 0.6rem;
+  border-radius: calc(var(--radius) - 3px);
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.cnc-ctrl-btn:hover {
+  color: var(--foreground);
+  border-color: var(--ring);
+}
+
+.cnc-ctrl-btn[aria-pressed='true'] {
+  background: var(--foreground);
+  color: var(--background);
+  border-color: var(--foreground);
+}
+
+.cnc-ctrl-btn:focus-visible,
+.cnc-tab-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Data flow diagram strip */
+.cnc-flow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.5rem;
+  margin-block: 1.25rem;
+}
+
+.cnc-flow-node {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem 0.875rem;
+  background: var(--cnc-surface);
+}
+
+.cnc-flow-node strong {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--foreground);
+  margin-bottom: 0.2rem;
+}
+
+.cnc-flow-node span {
+  display: block;
+  font-family: var(--sl-font-mono);
+  font-size: 0.72rem;
+  color: var(--muted-foreground);
+}

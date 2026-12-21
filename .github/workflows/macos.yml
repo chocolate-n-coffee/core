@@ -1,0 +1,24 @@
+name: CNC macOS
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install desktop toolchain
+        run: |
+          brew install sdl3 sdl3_ttf
+          mkdir -p "$RUNNER_TEMP/odin"
+          curl -fsSL https://github.com/odin-lang/Odin/releases/download/dev-2026-12/odin-macos-arm64-dev-2026-12.tar.gz | tar xz --strip-components=1 -C "$RUNNER_TEMP/odin"
+          echo "$RUNNER_TEMP/odin" >> "$GITHUB_PATH"
+      - name: Check framework and preview
+        run: |
+          odin build apps/cli -out:build/cnc
+          build/cnc doctor
+          build/cnc test
+          python3 tools/verify.py
+      - name: Verify local bundle
+        run: build/cnc bundle

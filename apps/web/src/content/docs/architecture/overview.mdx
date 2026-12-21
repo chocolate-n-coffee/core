@@ -1,0 +1,69 @@
+---
+title: Architecture Overview
+description: How native input, widget layout, typed actors, themes, and SDL_GPU fit together in CNC.
+---
+
+A CNC application defines a snapshot, a typed message, an update function, and
+a view. Each frame rebuilds the view from the current snapshot. The toolkit
+allocates widgets in a frame arena and retains local interaction state by key.
+
+<div class="cnc-flow not-content">
+  <div class="cnc-flow-node">
+    <strong>Native input</strong>
+    <span>cnc_ui</span>
+  </div>
+  <div class="cnc-flow-node">
+    <strong>Route to a widget</strong>
+    <span>application and domain/interaction</span>
+  </div>
+  <div class="cnc-flow-node">
+    <strong>Update the actor</strong>
+    <span>cnc_state.send</span>
+  </div>
+  <div class="cnc-flow-node">
+    <strong>Layout and paint</strong>
+    <span>cnc_core, cnc_theme, and SDL_GPU</span>
+  </div>
+</div>
+
+## Layout and interaction
+
+Row, column, and stack containers resolve fit, grow, fixed, and percentage
+sizes. Text is measured at its available width before vertical layout.
+The same logical bounds and clipping rectangles drive painting and hit
+testing. Scaffold composes these views into adaptive panels and drawers.
+Stable keys preserve focus and local state when siblings move.
+
+## Domain boundaries
+
+- **Layout** resolves dimensions, clipping, and Scaffold geometry.
+- **Interaction** decides which controls can receive pointer or keyboard input.
+- **Navigation** keeps focus history, drawer state, and modal isolation. A completed
+  activation produces a `Control_Activated` event with the control ID.
+- **Text editing** owns UTF-8 buffers, selection boundaries and composition.
+
+The public `cnc_core` package exposes these types and procedures under their
+existing names. The four packages under `packages/domain` have no dependency
+on rendering, actors or the desktop host.
+
+## Application and host
+
+The `application` package composes widgets, builds a frame, and maps control
+activations to typed actor messages. It calls the `Canvas` port for measurement
+and drawing and the `Services` port for clipboard and IME access. Tests can
+supply these callbacks without opening a window.
+
+- **`cnc_app`** exposes the widget API, connects a session to the desktop
+  adapters and schedules worker replies and timers.
+- **`cnc_state`** owns typed actors, observers, command dispatch, and child lifecycle.
+- **`cnc_theme`** provides semantic colors, spacing, radius, typography, and
+  appearance policies for widget variants.
+- **`cnc_ui`** provides the SDL3 loop, SDL_GPU canvas, SDL3_ttf, native input,
+  clipboard, file dialogs, and multi-window routing.
+
+## Application-specific rules
+
+In Margin, the reading model accepts a chapter selection only if the index
+exists and the chapter changes. The actor uses the resulting `Chapter_Changed`
+event to reset the scroll position in the manuscript view. The reading package
+can be tested independently with `odin test apps/margin/reading`.

@@ -1,0 +1,54 @@
+---
+title: CLI & SDL3 Setup
+description: Generate standalone CNC workspaces with cnc create and detect OS-specific SDL3 dependencies automatically.
+---
+
+`apps/cli` builds the `cnc` executable, which embeds all CNC packages (`cnc_app`, `cnc_core`, `cnc_state`, `cnc_theme`, `cnc_ui`), starter templates, and Moonrepo configuration directly inside the binary using Odin's `#load`.
+
+## Build and run `cnc create`
+
+```sh
+moon run cli:build
+export PATH="$PWD/build:$PATH"
+cnc create my-app
+cd my-app
+moon run app:run
+```
+
+Running `cnc create` without arguments in an interactive terminal prompts for the project name. Project names accept 1–63 ASCII letters, digits, hyphens, or underscores starting with a letter or digit, and `cnc` refuses to overwrite existing files or directories.
+
+## Automatic SDL3 detection (`sdl3_setup.odin`)
+
+After scaffolding the project folder, `cnc create` runs `check_sdl3_setup()` to detect whether SDL3 is already available on your OS:
+
+| OS | Detection probes | Interactive / printed options |
+| --- | --- | --- |
+| **macOS** | `pkg-config --exists sdl3`, `brew --prefix sdl3`, standard `/opt/homebrew` &amp; `/usr/local` dylibs, `SDL3.framework` | `brew install sdl3`, official `.dmg`, CMake build |
+| **Linux** | `pkg-config --exists sdl3`, `/usr/lib/**/libSDL3.so`, `/usr/local/lib*/libSDL3.so` | Detected distro manager (`apt-get`, `pacman`, `dnf`, `zypper`) + CMake |
+| **Windows** | `SDL3.dll` on `PATH` or `%ODIN_ROOT%\vendor\sdl3\SDL3.dll` | Copy from `vendor\sdl3`, official `.zip`, `vcpkg` |
+
+When SDL3 is missing and `cnc` is running in an interactive TTY with a runnable package manager command, you can choose an option number to install SDL3 immediately or press `Enter` to skip.
+
+## Generated project structure
+
+```text
+my-app/
+├── .moon/workspace.yml
+├── .prototools
+├── README.md
+├── apps/
+│   └── app/
+│       ├── main.odin
+│       ├── workspace/navigation.odin
+│       └── moon.yml
+└── packages/
+    ├── application/
+    ├── domain/
+    ├── cnc_app/
+    ├── cnc_core/
+    ├── cnc_state/
+    ├── cnc_theme/
+    └── cnc_ui/
+```
+
+Each generated project builds independently from its own directory using `moon run app:build` or `moon run app:run`.

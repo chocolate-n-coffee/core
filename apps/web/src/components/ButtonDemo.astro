@@ -1,0 +1,261 @@
+<div class="cnc-widget-demo not-content" data-button-demo>
+  <div class="demo-bar">
+    <div class="cnc-ctrl-group">
+      <button type="button" class="cnc-ctrl-btn" data-btn-style="stock" aria-pressed="true">Stock</button>
+      <button type="button" class="cnc-ctrl-btn" data-btn-style="indigo" aria-pressed="false">Indigo</button>
+    </div>
+    <button type="button" class="cnc-ctrl-btn" data-btn-reset>Reset story</button>
+  </div>
+
+  <div class="widget-split">
+    <div class="widget-surface" data-theme-style="stock">
+      <div class="widget-readout">Activations <strong data-count>0</strong></div>
+      <div class="widget-actions">
+        <button type="button" class="cnc-ui-btn" data-run-action>Run action</button>
+        <button type="button" class="cnc-ui-btn" data-toggle-disabled>Toggle disabled</button>
+      </div>
+    </div>
+
+    <div class="widget-inspector">
+      <div class="insp-head">
+        <span>State inspector</span>
+        <code data-actor-id>Actor 2</code>
+      </div>
+      <div class="insp-snap" data-snap-summary>Activations 0 · Disabled false</div>
+      <div class="insp-log" data-event-log></div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .cnc-widget-demo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .demo-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .widget-split {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 0.75rem;
+  }
+
+  @media (max-width: 680px) {
+    .widget-split {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .widget-surface {
+    --s-bg: #111315;
+    --s-card: #181a1d;
+    --s-border: #2c3035;
+    --s-accent: #24292e;
+    --s-focus: #266852;
+    --s-ink: #f4f4f5;
+    --s-muted: #71717a;
+
+    border: 1px solid var(--s-border);
+    border-radius: var(--radius);
+    background: var(--s-bg);
+    padding: 1.35rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1rem;
+    min-height: 185px;
+  }
+
+  .widget-surface[data-theme-style='indigo'] {
+    --s-bg: #0f111a;
+    --s-card: #181b29;
+    --s-border: #313752;
+    --s-accent: #262c44;
+    --s-focus: #6366f1;
+    --s-ink: #eef2ff;
+    --s-muted: #818cf8;
+  }
+
+  .widget-readout {
+    font-size: 1.125rem;
+    font-weight: 500;
+    color: var(--s-ink);
+  }
+
+  .widget-readout strong {
+    font-family: var(--sl-font-mono);
+    margin-left: 0.35rem;
+  }
+
+  .widget-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+  }
+
+  .cnc-ui-btn {
+    appearance: none;
+    border: 1px solid var(--s-border);
+    background: var(--s-card);
+    color: var(--s-ink);
+    font-family: var(--sl-font);
+    font-size: 0.84rem;
+    padding: 0.42rem 0.78rem;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+
+  .cnc-ui-btn:hover:not([aria-disabled='true']) {
+    background: var(--s-accent);
+  }
+
+  .cnc-ui-btn:focus-visible {
+    outline: 2px solid var(--s-focus);
+    outline-offset: -2px;
+  }
+
+  .cnc-ui-btn[aria-disabled='true'] {
+    background: var(--s-bg);
+    color: var(--s-muted);
+    cursor: not-allowed;
+  }
+
+  .widget-inspector {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--cnc-surface);
+    padding: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    min-height: 185px;
+  }
+
+  .insp-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .insp-head code {
+    font-family: var(--sl-font-mono);
+    font-size: 0.7rem;
+    color: var(--muted-foreground);
+  }
+
+  .insp-snap {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    padding-bottom: 0.45rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--foreground);
+  }
+
+  .insp-log {
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.69rem;
+    color: var(--muted-foreground);
+    max-height: 112px;
+    overflow: hidden;
+  }
+
+  .insp-log :global(.log-row) {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+</style>
+
+<script>
+  function initButtonDemos() {
+    document.querySelectorAll<HTMLElement>('[data-button-demo]').forEach((root) => {
+      if (root.dataset.bound === 'true') return;
+      root.dataset.bound = 'true';
+
+      const surface = root.querySelector<HTMLElement>('.widget-surface')!;
+      const countEl = root.querySelector<HTMLElement>('[data-count]')!;
+      const runBtn = root.querySelector<HTMLButtonElement>('[data-run-action]')!;
+      const toggleBtn = root.querySelector<HTMLButtonElement>('[data-toggle-disabled]')!;
+      const resetBtn = root.querySelector<HTMLButtonElement>('[data-btn-reset]')!;
+      const actorIdEl = root.querySelector<HTMLElement>('[data-actor-id]')!;
+      const snapEl = root.querySelector<HTMLElement>('[data-snap-summary]')!;
+      const logEl = root.querySelector<HTMLElement>('[data-event-log]')!;
+
+      let actorId = 2;
+      let count = 0;
+      let disabled = false;
+      let seq = 0;
+      let logs: string[] = [];
+
+      const render = () => {
+        countEl.textContent = String(count);
+        runBtn.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+        actorIdEl.textContent = `Actor ${actorId}`;
+        snapEl.textContent = `Activations ${count} · Disabled ${disabled}`;
+        logEl.innerHTML = logs.length
+          ? logs.map((line) => `<div class="log-row">${line}</div>`).join('')
+          : '<div>Interact with buttons to trace events…</div>';
+      };
+
+      const pushLog = (kind: string, target: string, blocked = false) => {
+        seq += 1;
+        logs.unshift(
+          `<span>${seq}  ${kind}  ${target}${blocked ? ' (disabled)' : ''}</span><span>${count}/${disabled}</span>`
+        );
+        logs = logs.slice(0, 5);
+        render();
+      };
+
+      runBtn.addEventListener('click', () => {
+        if (disabled) {
+          pushLog('Release', 'Run action', true);
+          return;
+        }
+        count += 1;
+        pushLog('Activate', 'Run action');
+      });
+
+      toggleBtn.addEventListener('click', () => {
+        disabled = !disabled;
+        pushLog('Activate', 'Toggle disabled');
+      });
+
+      resetBtn.addEventListener('click', () => {
+        actorId += 1;
+        count = 0;
+        disabled = false;
+        seq = 0;
+        logs = [];
+        render();
+      });
+
+      root.querySelectorAll<HTMLButtonElement>('[data-btn-style]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const style = btn.dataset.btnStyle!;
+          surface.dataset.themeStyle = style;
+          root.querySelectorAll<HTMLButtonElement>('[data-btn-style]').forEach((b) => {
+            b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+          });
+        });
+      });
+
+      render();
+    });
+  }
+
+  initButtonDemos();
+  document.addEventListener('astro:page-load', initButtonDemos);
+</script>

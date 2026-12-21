@@ -1,0 +1,166 @@
+<div class="cnc-tabs-demo not-content" data-tabs-demo>
+  <div class="tabs-surface">
+    <div class="cnc-tablist" role="tablist" aria-label="CNC Storybook Tabs">
+      <button type="button" class="cnc-tab-item" role="tab" data-tab-id="Scene" aria-selected="true" tabindex="0">
+        Scene
+      </button>
+      <button type="button" class="cnc-tab-item" role="tab" data-tab-id="Disabled" aria-selected="false" aria-disabled="true" tabindex="-1">
+        Disabled
+      </button>
+      <button type="button" class="cnc-tab-item" role="tab" data-tab-id="Notebook" aria-selected="false" tabindex="-1">
+        Notebook
+      </button>
+    </div>
+
+    <div class="tabs-panel" data-panel>
+      <div class="panel-title" data-panel-title>Scene</div>
+      <div class="panel-sub" data-panel-sub>
+        Use Left / Right arrows, Home, or End while focused to move across enabled tabs. Disabled tabs are skipped by keyboard navigation and reject pointer activation.
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs-trace" data-tabs-trace>Selected Scene · Tab stop follows selection</div>
+</div>
+
+<style>
+  .cnc-tabs-demo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .tabs-surface {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--cnc-surface);
+    overflow: hidden;
+  }
+
+  .cnc-tablist {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+    padding: 0.5rem 0.75rem 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--background);
+  }
+
+  .cnc-tab-item {
+    appearance: none;
+    position: relative;
+    border: none;
+    background: transparent;
+    color: var(--muted-foreground);
+    font-family: var(--sl-font);
+    font-size: 0.86rem;
+    font-weight: 500;
+    padding: 0.55rem 0.75rem;
+    cursor: pointer;
+    border-radius: 5px 5px 0 0;
+    transition: color 120ms ease, background-color 120ms ease;
+  }
+
+  .cnc-tab-item:hover:not([aria-disabled='true']) {
+    background: var(--cnc-surface);
+    color: var(--foreground);
+  }
+
+  .cnc-tab-item[aria-selected='true'] {
+    color: var(--foreground);
+    background: var(--cnc-surface);
+  }
+
+  .cnc-tab-item[aria-selected='true']::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: oklch(72% 0.17 158);
+  }
+
+  .cnc-tab-item[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .cnc-tab-item:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  .tabs-panel {
+    padding: 1.25rem;
+  }
+
+  .panel-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--foreground);
+    margin-bottom: 0.35rem;
+  }
+
+  .panel-sub {
+    font-size: 0.82rem;
+    line-height: 1.55;
+    color: var(--muted-foreground);
+  }
+
+  .tabs-trace {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+  }
+</style>
+
+<script>
+  function initTabsDemos() {
+    document.querySelectorAll<HTMLElement>('[data-tabs-demo]').forEach((root) => {
+      if (root.dataset.bound === 'true') return;
+      root.dataset.bound = 'true';
+
+      const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+      const enabledTabs = tabs.filter((t) => t.getAttribute('aria-disabled') !== 'true');
+      const titleEl = root.querySelector<HTMLElement>('[data-panel-title]')!;
+      const traceEl = root.querySelector<HTMLElement>('[data-tabs-trace]')!;
+
+      const selectTab = (tab: HTMLButtonElement, eventLabel: string) => {
+        if (tab.getAttribute('aria-disabled') === 'true') {
+          traceEl.textContent = `Blocked ${eventLabel} on Disabled tab (disabled: true) · Selected ${titleEl.textContent}`;
+          return;
+        }
+        tabs.forEach((t) => {
+          const active = t === tab;
+          t.setAttribute('aria-selected', active ? 'true' : 'false');
+          t.tabIndex = active ? 0 : -1;
+        });
+        const id = tab.dataset.tabId!;
+        titleEl.textContent = id;
+        traceEl.textContent = `${eventLabel} -> Selected ${id} · Roving tabindex updated`;
+      };
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => selectTab(tab, 'Activate'));
+        tab.addEventListener('keydown', (e) => {
+          const idx = enabledTabs.indexOf(tab);
+          let next: HTMLButtonElement | undefined;
+          if (e.key === 'ArrowRight') next = enabledTabs[(idx + 1) % enabledTabs.length];
+          else if (e.key === 'ArrowLeft') next = enabledTabs[(idx - 1 + enabledTabs.length) % enabledTabs.length];
+          else if (e.key === 'Home') next = enabledTabs[0];
+          else if (e.key === 'End') next = enabledTabs[enabledTabs.length - 1];
+
+          if (next) {
+            e.preventDefault();
+            next.focus();
+            selectTab(next, `Key.${e.key}`);
+          }
+        });
+      });
+    });
+  }
+
+  initTabsDemos();
+  document.addEventListener('astro:page-load', initTabsDemos);
+</script>

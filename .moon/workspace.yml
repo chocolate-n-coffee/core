@@ -1,0 +1,7 @@
+projects:
+  cli: apps/cli
+  demo: apps/demo
+  margin: apps/margin
+  storybook: apps/storybook
+  web: apps/web
+  workbench: apps/workbench

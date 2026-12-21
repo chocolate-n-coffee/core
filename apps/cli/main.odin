@@ -1,0 +1,205 @@
+package main
+
+import "core:fmt"
+import "core:io"
+import "core:os"
+import "core:strings"
+
+Template_File :: struct {
+	path: string,
+	contents: []byte,
+}
+
+directories := [?]string{
+	".moon", "apps", "apps/app", "apps/app/workspace", "build", "packages",
+	"packages/domain", "packages/domain/layout", "packages/domain/interaction",
+	"packages/domain/navigation", "packages/domain/text_editing", "packages/application",
+	"packages/cnc_app", "packages/cnc_core", "packages/cnc_state", "packages/cnc_theme",
+	"packages/cnc_ui", "packages/cnc_ui/assets",
+}
+
+files := [?]Template_File{
+	{"packages/cnc_app/mac_darwin.odin", #load("../../packages/cnc_app/mac_darwin.odin")},
+	{"packages/cnc_app/preview.odin", #load("../../packages/cnc_app/preview.odin")},
+	{"packages/application/desktop.odin", #load("../../packages/application/desktop.odin")},
+	{".gitignore", #load("../../.gitignore")},
+	{".prototools", #load("../../.prototools")},
+	{".moon/workspace.yml", #load("templates/workspace.yml")},
+	{"build/.gitignore", #load("../../build/.gitignore")},
+	{"apps/app/moon.yml", #load("../demo/moon.yml")},
+	{"apps/app/main.odin", #load("templates/main.odin")},
+	{"apps/app/workspace/navigation.odin", #load("templates/workspace/navigation.odin")},
+	{"packages/application/composition.odin", #load("../../packages/application/composition.odin")},
+	{"packages/application/controls.odin", #load("../../packages/application/controls.odin")},
+	{"packages/application/data.odin", #load("../../packages/application/data.odin")},
+	{"packages/application/frame.odin", #load("../../packages/application/frame.odin")},
+	{"packages/application/overlay.odin", #load("../../packages/application/overlay.odin")},
+	{"packages/application/ports.odin", #load("../../packages/application/ports.odin")},
+	{"packages/application/session.odin", #load("../../packages/application/session.odin")},
+	{"packages/application/text_field.odin", #load("../../packages/application/text_field.odin")},
+	{"packages/application/widget.odin", #load("../../packages/application/widget.odin")},
+	{"packages/cnc_app/app.odin", #load("../../packages/cnc_app/app.odin")},
+	{"packages/cnc_app/desktop.odin", #load("../../packages/cnc_app/desktop.odin")},
+	{"packages/cnc_app/effects.odin", #load("../../packages/cnc_app/effects.odin")},
+	{"packages/cnc_app/widgets.odin", #load("../../packages/cnc_app/widgets.odin")},
+	{"packages/domain/interaction/native_input.odin", #load("../../packages/domain/interaction/native_input.odin")},
+	{"packages/domain/interaction/widget.odin", #load("../../packages/domain/interaction/widget.odin")},
+	{"packages/domain/layout/layout.odin", #load("../../packages/domain/layout/layout.odin")},
+	{"packages/domain/layout/scaffold.odin", #load("../../packages/domain/layout/scaffold.odin")},
+	{"packages/domain/navigation/focus.odin", #load("../../packages/domain/navigation/focus.odin")},
+	{"packages/domain/navigation/scene.odin", #load("../../packages/domain/navigation/scene.odin")},
+	{"packages/domain/text_editing/text_edit.odin", #load("../../packages/domain/text_editing/text_edit.odin")},
+	{"packages/cnc_core/layout.odin", #load("../../packages/cnc_core/layout.odin")},
+	{"packages/cnc_core/native_input.odin", #load("../../packages/cnc_core/native_input.odin")},
+	{"packages/cnc_core/scaffold.odin", #load("../../packages/cnc_core/scaffold.odin")},
+	{"packages/cnc_core/scene.odin", #load("../../packages/cnc_core/scene.odin")},
+	{"packages/cnc_core/text_edit.odin", #load("../../packages/cnc_core/text_edit.odin")},
+	{"packages/cnc_core/widget.odin", #load("../../packages/cnc_core/widget.odin")},
+	{"packages/cnc_state/actor.odin", #load("../../packages/cnc_state/actor.odin")},
+	{"packages/cnc_theme/theme.odin", #load("../../packages/cnc_theme/theme.odin")},
+	{"packages/cnc_ui/canvas.odin", #load("../../packages/cnc_ui/canvas.odin")},
+	{"packages/cnc_ui/canvas_text.odin", #load("../../packages/cnc_ui/canvas_text.odin")},
+	{"packages/cnc_ui/effects_queue.odin", #load("../../packages/cnc_ui/effects_queue.odin")},
+	{"packages/cnc_ui/effects_timer.odin", #load("../../packages/cnc_ui/effects_timer.odin")},
+	{"packages/cnc_ui/gpu_canvas.odin", #load("../../packages/cnc_ui/gpu_canvas.odin")},
+	{"packages/cnc_ui/gpu_shaders.odin", #load("../../packages/cnc_ui/gpu_shaders.odin")},
+	{"packages/cnc_ui/layout.odin", #load("../../packages/cnc_ui/layout.odin")},
+	{"packages/cnc_ui/native_dialog.odin", #load("../../packages/cnc_ui/native_dialog.odin")},
+	{"packages/cnc_ui/native_events.odin", #load("../../packages/cnc_ui/native_events.odin")},
+	{"packages/cnc_ui/native_services.odin", #load("../../packages/cnc_ui/native_services.odin")},
+	{"packages/cnc_ui/surface.odin", #load("../../packages/cnc_ui/surface.odin")},
+	{"packages/cnc_ui/workspace.odin", #load("../../packages/cnc_ui/workspace.odin")},
+	{"packages/cnc_ui/assets/AtkinsonHyperlegible-Regular.ttf", #load("../../packages/cnc_ui/assets/AtkinsonHyperlegible-Regular.ttf")},
+	{"packages/cnc_ui/assets/OFL.txt", #load("../../packages/cnc_ui/assets/OFL.txt")},
+	{"packages/cnc_ui/assets/canvas.frag", #load("../../packages/cnc_ui/assets/canvas.frag")},
+	{"packages/cnc_ui/assets/canvas.frag.spv", #load("../../packages/cnc_ui/assets/canvas.frag.spv")},
+	{"packages/cnc_ui/assets/canvas.metal", #load("../../packages/cnc_ui/assets/canvas.metal")},
+	{"packages/cnc_ui/assets/canvas.vert", #load("../../packages/cnc_ui/assets/canvas.vert")},
+	{"packages/cnc_ui/assets/canvas.vert.spv", #load("../../packages/cnc_ui/assets/canvas.vert.spv")},
+	{"README.md", #load("templates/README.md")},
+}
+
+VERSION :: "0.7.0"
+USAGE :: "Usage: cnc create [project-name] | doctor | build | dev | test | inspect | screenshot | bench | mcp | bundle [--app NAME]"
+
+main :: proc() {
+	os.exit(run(os.args[1:]))
+}
+
+run :: proc(args: []string) -> int {
+	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
+		fmt.println(USAGE)
+		return 0
+	}
+	if args[0] == "--version" { fmt.println(VERSION); return 0 }
+	if args[0] != "create" {
+		command := make([dynamic]string, 0, len(args)+4, context.temp_allocator)
+		append(&command, "python3", "-c", #load("desktop.py", string), VERSION)
+		append(&command, ..args)
+		child, err := os.process_start({command = command[:], stdin = os.stdin, stdout = os.stdout, stderr = os.stderr})
+		if err != nil { fmt.eprintln(os.error_string(err)); return 1 }
+		result, wait_err := os.process_wait(child)
+		if wait_err != nil || !result.exited { return 1 }
+		return int(result.exit_code)
+	}
+	if len(args) > 2 {
+		fmt.eprintln(USAGE)
+		return 2
+	}
+	if len(args) == 2 && (args[1] == "-h" || args[1] == "--help") {
+		fmt.println(USAGE)
+		return 0
+	}
+
+	prompt: [128]byte
+	name: string
+	if len(args) == 2 {
+		name = args[1]
+	} else if os.is_tty(os.stdin) {
+		fmt.print("Project name: ")
+		count, _ := os.read(os.stdin, prompt[:])
+		name = strings.trim_space(string(prompt[:count]))
+	} else {
+		fmt.eprintln(USAGE)
+		return 2
+	}
+	if !valid_name(name) {
+		fmt.eprintln("cnc: use 1 to 63 ASCII letters, digits, hyphens, or underscores, starting with a letter or digit.")
+		return 2
+	}
+	if !create(name) { return 1 }
+	fmt.printf("Created %s\n\n  cd %s\n  moon run app:run\n", name, name)
+	check_sdl3_setup()
+	return 0
+}
+
+valid_name :: proc(name: string) -> bool {
+	if len(name) == 0 || len(name) > 63 { return false }
+	for b, i in transmute([]u8)name {
+		alnum := ('a' <= b && b <= 'z') || ('A' <= b && b <= 'Z') || ('0' <= b && b <= '9')
+		if !alnum && (i == 0 || (b != '-' && b != '_')) { return false }
+	}
+	lower := strings.to_lower(name, context.temp_allocator)
+	switch lower {
+	case "con", "prn", "aux", "nul", "com0", "com1", "com2", "com3", "com4", "com5",
+	     "com6", "com7", "com8", "com9", "lpt0", "lpt1", "lpt2", "lpt3", "lpt4",
+	     "lpt5", "lpt6", "lpt7", "lpt8", "lpt9":
+		return false
+	}
+	return true
+}
+
+create :: proc(name: string) -> bool {
+	if err := os.make_directory(name); err != nil {
+		report(name, err)
+		return false
+	}
+	// Only paths created by this invocation are eligible for cleanup.
+	created: [len(directories) + len(files) + 1]string
+	created[0] = name
+	count := 1
+	done := false
+	defer if !done {
+		for i := count - 1; i >= 0; i -= 1 {
+			if err := os.remove(created[i]); err != nil { report(created[i], err) }
+		}
+	}
+
+	for dir in directories {
+		path := strings.concatenate({name, "/", dir}, context.temp_allocator)
+		if err := os.make_directory(path); err != nil {
+			report(path, err)
+			return false
+		}
+		created[count] = path
+		count += 1
+	}
+	for entry in files {
+		path := strings.concatenate({name, "/", entry.path}, context.temp_allocator)
+		handle, open_err := os.open(path, {.Write, .Create, .Excl})
+		if open_err != nil {
+			report(path, open_err)
+			return false
+		}
+		created[count] = path
+		count += 1
+
+		data := entry.contents
+		if entry.path == "README.md" || entry.path == "apps/app/main.odin" {
+			content, _ := strings.replace_all(string(data), "CNC Workspace", name, context.temp_allocator)
+			data = transmute([]byte)content
+		}
+		_, write_err := io.write_full(os.to_writer(handle), data)
+		close_err := os.close(handle)
+		if write_err != nil || close_err != nil {
+			report(path, write_err if write_err != nil else close_err)
+			return false
+		}
+	}
+	done = true
+	return true
+}
+
+report :: proc(path: string, err: os.Error) {
+	fmt.eprintf("cnc: %s: %s\n", path, os.error_string(err))
+}

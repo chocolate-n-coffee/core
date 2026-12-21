@@ -1,0 +1,73 @@
+---
+interface Props {
+  title?: string;
+  badge?: string;
+  compact?: boolean;
+}
+
+const { title = 'Interactive preview', badge = 'cnc_core', compact = false } = Astro.props;
+---
+
+<div class="cnc-preview-card not-content" data-mode="preview" data-cnc-preview-card>
+  <div class="cnc-preview-toolbar">
+    <div class="cnc-preview-tabs" role="tablist" aria-label={title}>
+      <button
+        type="button"
+        class="cnc-tab-btn"
+        role="tab"
+        aria-selected="true"
+        data-preview-tab="preview"
+      >
+        Preview
+      </button>
+      <button
+        type="button"
+        class="cnc-tab-btn"
+        role="tab"
+        aria-selected="false"
+        data-preview-tab="code"
+      >
+        Code
+      </button>
+    </div>
+
+    <div class="cnc-preview-meta">
+      <span>{title}</span>
+      <span class="cnc-pill">
+        <span class="cnc-pill-dot" aria-hidden="true"></span>
+        {badge}
+      </span>
+    </div>
+  </div>
+
+  <div class="cnc-preview-stage" data-compact={compact ? 'true' : 'false'}>
+    <slot name="preview" />
+  </div>
+
+  <div class="cnc-preview-code">
+    <slot name="code" />
+  </div>
+</div>
+
+<script>
+  function initPreviewCards() {
+    document.querySelectorAll<HTMLElement>('[data-cnc-preview-card]').forEach((card) => {
+      if (card.dataset.bound === 'true') return;
+      card.dataset.bound = 'true';
+
+      const tabs = card.querySelectorAll<HTMLButtonElement>('[data-preview-tab]');
+      tabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.previewTab === 'code' ? 'code' : 'preview';
+          card.dataset.mode = mode;
+          tabs.forEach((tab) => {
+            tab.setAttribute('aria-selected', tab === btn ? 'true' : 'false');
+          });
+        });
+      });
+    });
+  }
+
+  initPreviewCards();
+  document.addEventListener('astro:page-load', initPreviewCards);
+</script>

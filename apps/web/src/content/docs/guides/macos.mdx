@@ -1,0 +1,69 @@
+---
+title: Workbench on macOS
+description: Build a Metal app, inspect its widget tree and replay input without a window.
+---
+
+From the repository root, build the CLI and start Workbench.
+
+```sh
+odin build apps/cli -out:build/cnc
+export PATH="$PWD/build:$PATH"
+cnc doctor
+cnc dev
+```
+
+Choose a row and click **Detach**. Select another row in the main window.
+The inspector shares the actor and updates its chart. Click **Dock** or
+close the inspector to return it to the main window. Press **Command-K**
+to filter commands and **Escape** to restore focus.
+
+Press **F12** during development to see control bounds, the actor snapshot,
+draw batches and CPU times. Point at a widget to inspect its dimensions.
+The watcher rebuilds and restarts the process after source edits. State resets.
+
+## Replay an interaction
+
+```sh
+cnc inspect end 'click=Record 1000000' advance=500
+cnc screenshot click=Commands 'click=Search commands' type=Reset
+cnc inspect --app margin click=Notebook
+cnc bench end advance=500
+```
+
+Each invocation creates a fresh actor and a 1080 × 720 software surface.
+Click targets must have a unique visible label. Field targets use placeholders.
+Steps run in order. The clock starts at zero and advances in milliseconds.
+Screenshots replace `build/preview.png`. Native effects, workers, secondary
+windows and OS timers are outside the replay. Use `cnc test --native` on a
+Mac with a display for the Metal and window tests.
+
+The benchmark reports the median CPU time in nanoseconds for a final warm
+frame across 21 processes. Layout includes view construction and focus sync.
+Paint excludes GPU submission and display latency.
+
+## Agent integration
+
+Start `cnc mcp` from the project root with stdin and stdout connected to
+an MCP client. The server offers one tool named `preview`. Example arguments
+
+```json
+{"steps":["click=Commands","click=Search commands","type=Reset"]}
+```
+
+The result includes the actor snapshot, semantic nodes, focus, geometry,
+optional widget source labels and a frame profile. Only use trusted projects
+and test data. The tool compiles local source and exposes application state.
+Restart the server to rebuild after editing source.
+
+## Package locally
+
+```sh
+cnc build
+cnc bundle
+cnc bundle --app margin
+```
+
+The CLI copies Homebrew libraries into the app, rewrites install names and
+verifies code signatures. It uses ad hoc signing by default. Set
+`CNC_SIGN_IDENTITY` and `CNC_BUNDLE_ID` for your own signing configuration.
+Review third-party licenses, minimum macOS and notarization before distribution.

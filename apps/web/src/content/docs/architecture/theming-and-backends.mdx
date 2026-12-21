@@ -1,0 +1,31 @@
+---
+title: Theming & Backends
+description: Apply light, dark, or system themes and customize a CNC subtree.
+---
+
+The `cnc_theme` package defines semantic colors, spacing, radii, typography,
+and layout metrics. Set `Application.mode` to `.Light`, `.Dark`, or `.System`.
+System mode updates when SDL3 reports a change in OS appearance.
+
+## Scope a theme to a panel
+
+```odin
+tokens := theme.DARK
+tokens.colors.accent = {174, 184, 255, 255}
+panel := app.theme_scope(app.card(ctx, {
+    app.text(ctx, "Build status"),
+    app.button(ctx, "Run checks", Message.Run, variant = .Primary),
+}), tokens)
+```
+
+A scoped theme applies to a widget and its descendants. Use `theme_of(ctx)`
+when composing a view with the current application tokens. A custom
+`Theme.painter` can resolve an appearance from the variant and visual state.
+Layout and input still use the same bounds.
+
+## Desktop host
+
+`cnc_ui` uses SDL_GPU for drawing and SDL3_ttf for measuring, shaping, and
+drawing text. Metal shaders are bundled for macOS. The Vulkan backend uses
+the bundled SPIR-V shaders on Linux and Windows. Layout, actor, and theme
+tests can run without linking SDL.

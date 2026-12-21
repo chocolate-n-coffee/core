@@ -1,0 +1,5 @@
+/.moon/cache/
+.DS_Store
+apps/web/node_modules/
+apps/web/dist/
+apps/web/.astro/

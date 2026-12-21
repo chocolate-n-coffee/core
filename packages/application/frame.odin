@@ -1,0 +1,387 @@
+package application
+
+import "core:mem"
+import core "cnc:cnc_core"
+import theme "cnc:cnc_theme"
+
+@(private)
+View_Node :: struct($M: typeid) {
+	layout: core.Layout_Node,
+	widget: Widget(M),
+	colors: ^theme.Theme,
+	canvas: ^Canvas,
+	id: core.ID,
+	zone: core.Zone,
+	interactive: bool,
+	edit: ^Field_State,
+	parent: ^View_Node(M),
+}
+
+@(private)
+Frame :: struct($M: typeid) {
+	allocator: mem.Allocator,
+	canvas: ^Canvas,
+	nodes: [dynamic]^View_Node(M),
+	controls: [dynamic]core.Control,
+	by_id: map[core.ID]^View_Node(M),
+	scroll: ^map[core.ID]Scroll_State,
+	edits: ^map[core.ID]^Field_State,
+	clock: Clock,
+	sequence: u64,
+	scaffold: bool,
+	shell: core.Scaffold_Layout,
+	root_bounds: core.Rect,
+	overlay_start: int,
+	portals: [dynamic]Portal(M),
+	modal_layer: int,
+	modal: bool,
+	modal_dismiss: Maybe(M),
+	modal_bounds: core.Rect,
+	modal_shade: bool,
+	modal_node: ^View_Node(M),
+	popup_dismiss: Maybe(M),
+	popup_bounds, popup_anchor: core.Rect,
+	popup_first_control: int,
+}
+
+@(private)
+build_frame :: proc(frame: ^Frame($M), ctx: ^Build_Context(M), widget: Widget(M), scene: core.Scene_State) {
+	frame.root_bounds = ctx.viewport
+	frame.overlay_start = -1
+	frame.modal_layer = -1
+	frame.portals = make([dynamic]Portal(M), 0, 4, frame.allocator)
+	defer place_portals(frame)
+	tokens := new(theme.Theme, frame.allocator)
+	tokens^ = ctx.theme
+	if widget.kind != .Scaffold {
+		add_region(frame, widget, tokens, ctx.viewport, .Content, 1)
+		return
+	}
+	frame.scaffold = true
+	slots: core.Slots
+	for slot in core.Slot {
+		if widget.children[int(slot) + 1].kind != .Empty { slots += {slot} }
+	}
+	if widget.selected || .Navigation in slots || .Inspector in slots { slots += {.Top} }
+	frame.shell = core.arrange_scaffold(ctx.viewport, {slots, scene.preset, scene.drawer, tokens.metrics.scaffold})
+	shell := frame.shell
+	add_region(frame, widget.children[0], tokens, shell.views[.Content], .Content, 1,
+		input = shell.drawer == .None)
+	for panel in ([2]core.Drawer{.Navigation, .Inspector}) {
+		if shell.drawer == panel { continue }
+		index := 2 if panel == .Navigation else 3
+		view := core.drawer_view(panel)
+		add_region(frame, widget.children[index], tokens, shell.views[view], core.view_zone(view), core.ID(index + 1),
+			input = shell.drawer == .None)
+	}
+	if shell.drawer != .None {
+		frame.overlay_start = len(frame.nodes)
+		index := 2 if shell.drawer == .Navigation else 3
+		view := core.drawer_view(shell.drawer)
+		add_region(frame, widget.children[index], tokens, shell.views[view], core.view_zone(view), core.ID(index + 1))
+	}
+	status := widget.children[4]
+	add_region(frame, status, tokens, shell.status, .Chrome, 5, input = shell.drawer == .None)
+	bar := widget.children[1]
+	if .Top in slots {
+		chrome := make([dynamic]Widget(M), 0, 6, frame.allocator)
+		if bar.kind != .Empty { append(&chrome, expanded(bar)) }
+		if widget.selected {
+			for preset in core.Preset {
+				labels := [core.Preset]string{.Full_Bars = "Full bars", .Sidebar_To_Top = "Sidebar top", .Full_Sidebar = "Full sidebar"}
+				append(&chrome, chrome_button(M, labels[preset], core.PRESET_FIRST + core.ID(preset), scene.preset == preset))
+			}
+		}
+		if .Navigation in shell.available { append(&chrome, chrome_button(M, "Nav", core.NAV_TRIGGER, shell.drawer == .Navigation)) }
+		if .Inspector in shell.available { append(&chrome, chrome_button(M, "Details", core.INSPECTOR_TRIGGER, shell.drawer == .Inspector)) }
+		top := row(ctx, chrome[:], tokens.space.xs)
+		top.box.padding = core.inset(tokens.space.sm)
+		top.background = tokens.colors.surface
+		add_region(frame, top, tokens, shell.top, .Chrome, 6)
+	}
+}
+
+@(private)
+chrome_button :: proc($M: typeid, label: string, id: core.ID, selected: bool) -> Widget(M) {
+	return {kind = .Button, label = label, key = id, selected = selected, variant = .Ghost}
+}
+
+@(private)
+add_region :: proc(frame: ^Frame($M), widget: Widget(M), tokens: ^theme.Theme, bounds: core.Rect,
+	zone: core.Zone, scope: core.ID, input := true) {
+	if widget.kind == .Empty || bounds.w <= 0 || bounds.h <= 0 { return }
+	first := len(frame.nodes)
+	node := build_node(frame, widget, tokens, zone, scope, 0, input)
+	node.layout.box.clip = true
+	core.layout(&node.layout, bounds)
+	register_region(frame, first)
+}
+
+@(private)
+node_id :: proc(scope, key: core.ID, index: int, kind: Kind) -> core.ID {
+	if key >= core.PRESET_FIRST { return key }
+	part := u64(key) if key != 0 else u64(index + 1)
+	// Mix the parent path with the kind and either the explicit key or slot.
+	hash := (u64(scope) ~ (part * 0x9e3779b97f4a7c15) ~ (u64(kind) + 1)) * 0xbf58476d1ce4e5b9
+	if key != 0 { hash ~= 0x94d049bb133111eb }
+	return core.ID((hash & 0x7fff_ffff_ffff_ffff) | 1)
+}
+
+@(private)
+build_node :: proc(frame: ^Frame($M), widget: Widget(M), inherited: ^theme.Theme, zone: core.Zone,
+	scope: core.ID, index: int, input: bool) -> ^View_Node(M) {
+	node := new(View_Node(M), frame.allocator)
+	node.widget, node.canvas, node.zone = widget, frame.canvas, zone
+	node.id = node_id(scope, widget.key, index, widget.kind)
+	node.colors, node.interactive = inherited, input
+	if override, custom := widget.theme_override.?; custom {
+		node.colors = new(theme.Theme, frame.allocator)
+		node.colors^ = override
+	}
+	node.layout.box = widget.box
+	node.layout.user = node
+	if widget.box.scroll {
+		entry := frame.scroll^[node.id]
+		node.layout.offset = entry.offset
+		frame.scroll^[node.id] = {entry.offset, frame.sequence}
+	}
+	if widget.kind == .Text_Field { node.edit = field_for(frame.edits, node.id, widget.label, widget.multiline, frame.sequence) }
+	#partial switch widget.kind {
+	case .Text, .Button, .Tab, .Badge, .Progress, .Checkbox, .Switch, .Radio, .Slider, .Text_Field, .Menu_Item:
+		node.layout.measure = measure_node(M)
+	}
+	append(&frame.nodes, node)
+	source := widget.children
+	if widget.kind == .Overlay && len(source) == 2 {
+		if input { append(&frame.portals, Portal(M){anchor = node, content = source[1]}) }
+		source = source[:1]
+	}
+	children := make([]^core.Layout_Node, len(source), frame.allocator)
+	for child, i in source {
+		entry := build_node(frame, child, node.colors, zone, node.id, i, input && !widget.disabled)
+		entry.parent = node
+		children[i] = &entry.layout
+	}
+	node.layout.children = children
+	return node
+}
+
+@(private)
+register_region :: proc(frame: ^Frame($M), from: int) {
+	for index := from; index < len(frame.nodes); index += 1 {
+		node := frame.nodes[index]
+		register_node(frame, node)
+		if node.widget.kind == .Virtual_List { materialize_rows(frame, node) }
+	}
+}
+
+@(private)
+register_node :: proc(frame: ^Frame($M), node: ^View_Node(M)) {
+	widget := node.widget
+	if widget.box.scroll {
+		node.layout.offset = clamp(node.layout.offset, 0, node.layout.scroll_limit)
+		frame.scroll^[node.id] = {node.layout.offset, frame.sequence}
+		frame.by_id[node.id] = node
+	}
+	if !node.interactive { return }
+	_, has_action := widget.on_press.?
+	_, has_menu := widget.on_context.?
+	if !has_action && !has_menu && widget.on_value == nil && widget.on_text == nil && widget.key < core.PRESET_FIRST { return }
+	role := core.Role.Button
+	#partial switch widget.kind {
+	case .Tab: role = .Tab
+	case .Checkbox: role = .Checkbox
+	case .Switch: role = .Switch
+	case .Radio: role = .Radio
+	case .Slider: role = .Slider
+	case .Text_Field: role = .Text_Field
+	case .Menu_Item: role = .Menu_Item
+	case .Divider: role = .Divider
+	}
+	group := widget.tab_group
+	if core.grouped(role) && node.parent != nil { group = node_id(node.parent.id, group, 0, widget.kind) }
+	control := core.Control{id = node.id, role = role,
+		group = group, zone = node.zone, bounds = node.layout.bounds, clip = node.layout.clip,
+		label = widget.label, disabled = widget.disabled, selected = widget.selected}
+	append(&frame.controls, control)
+	frame.by_id[node.id] = node
+}
+
+@(private)
+font_size :: proc(node: ^View_Node($M)) -> f32 {
+	if node.widget.font_size > 0 { return node.widget.font_size }
+	if node.widget.kind == .Tab { return node.colors.metrics.tab.font_size }
+	if node.widget.kind == .Button { return node.colors.metrics.button.font_size }
+	return node.colors.text.body
+}
+
+@(private)
+measure_node :: proc($M: typeid) -> core.Measure_Box {
+	return proc(user: rawptr, width: f32) -> core.Size {
+		node := cast(^View_Node(M))user
+		widget := &node.widget
+		metrics := &node.colors.metrics
+		#partial switch widget.kind {
+		case .Progress: return {120, 8}
+		case .Slider: return {120, 28}
+		case .Button, .Menu_Item:
+			if len(widget.children) > 0 { return {0, metrics.button.min_height} }
+		}
+
+		// Layout consumes only width in the intrinsic pass and height after sizing.
+		size := font_size(node)
+		label_w, line: f32
+		if width < 0 {
+			label_w = node.canvas->text_width(widget.label, size, widget.face)
+		} else if widget.kind == .Text && widget.wrap {
+			return node.canvas->measure_wrapped(widget.label, size, width, widget.face)
+		} else {
+			line = node.canvas->line_height(size, widget.face)
+		}
+		#partial switch widget.kind {
+		case .Text: return {label_w, line}
+		case .Button, .Menu_Item:
+			return {label_w + 2 * metrics.button.padding_x, max(metrics.button.min_height, line + 2 * metrics.button.padding_y)}
+		case .Tab:
+			return {label_w + 2 * metrics.tab.padding_x, max(metrics.tab.min_height, line + 2 * metrics.tab.padding_y)}
+		case .Badge: return {label_w + 16, line + 6}
+		case .Checkbox, .Switch, .Radio: return {label_w + 48, max(28, line + 8)}
+		case .Text_Field: return {max(label_w + 16, 120), max(32, (3 if widget.multiline else 1) * line + 12)}
+		}
+		return {}
+	}
+}
+
+@(private)
+paint_frame :: proc(frame: ^Frame($M), viewport: core.Rect, tokens: theme.Theme, interaction: core.Interaction) {
+	frame.canvas->clear_clip()
+	fill(frame.canvas, viewport, tokens.colors.canvas)
+	for node, index in frame.nodes {
+		if index == frame.overlay_start {
+			frame.canvas->clear_clip()
+			body := frame.shell.views[.Content]
+			fill(frame.canvas, {viewport.x, body.y, viewport.w, body.h}, tokens.colors.shade)
+		}
+		if index == frame.modal_layer && frame.modal_shade {
+			frame.canvas->clear_clip()
+			fill(frame.canvas, viewport, tokens.colors.shade)
+		}
+		if node.layout.clip.w <= 0 || node.layout.clip.h <= 0 { continue }
+		frame.canvas->set_clip(node.layout.clip)
+		paint_node(node, interaction)
+		if node.layout.scroll_limit > 0 {
+			frame.canvas->set_clip(node.layout.clip)
+			paint_scrollbar(node)
+		}
+	}
+	frame.canvas->clear_clip()
+	if node := frame.by_id[interaction.hovered]; node != nil && node.widget.hint != "" {
+		paint_tooltip(frame, node)
+	}
+}
+
+@(private)
+paint_node :: proc(node: ^View_Node($M), interaction: core.Interaction) {
+	w := node.widget
+	r := node.layout.bounds
+	canvas := node.canvas
+	tokens := node.colors
+	p := tokens.colors
+	if color, explicit := w.background.?; explicit { fill(canvas, r, color) }
+	else if w.kind == .Card { canvas->fill_rounded(r, tokens.radius.lg, p.elevated) }
+	if w.paint != nil { w.paint(canvas, r, tokens, w.item_data) }
+	size := font_size(node)
+	ink := p.ink
+	if custom, present := w.foreground.?; present { ink = custom }
+	#partial switch w.kind {
+	case .Text:
+		if w.wrap {
+			canvas->draw_wrapped(w.label, r, size, ink, w.face)
+		} else { canvas->text(w.label, r.x, r.y, size, ink, r.w, w.face) }
+	case .Button, .Tab, .Checkbox, .Switch, .Radio, .Slider, .Text_Field, .Menu_Item:
+		visual := theme.Visual{interaction.hovered == node.id, interaction.pressed == node.id,
+			interaction.focused == node.id, w.selected, w.disabled}
+		look := theme.appearance(tokens, w.variant, visual)
+		edge, stroke := look.border, f32(1)
+		if look.focus.a > 0 { edge, stroke = look.focus, 2 }
+		if edge.a > 0 && look.fill.a > 0 {
+			canvas->fill_rounded(r, look.radius, edge)
+			canvas->fill_rounded({r.x + stroke, r.y + stroke, r.w - stroke * 2, r.h - stroke * 2},
+				max(0, look.radius - stroke), look.fill)
+		} else {
+			canvas->fill_rounded(r, look.radius, look.fill)
+			if edge.a > 0 { canvas->stroke_rect(r, stroke, edge) }
+		}
+		if w.kind == .Tab && w.selected { fill(canvas, {r.x, r.y + r.h - 2, r.w, 2}, p.focus) }
+		paint_control_body(node, look)
+	case .Badge:
+		canvas->fill_rounded(r, tokens.radius.pill, p.hover)
+		canvas->text(w.label, r.x + 8, r.y + 3, size, ink, r.w - 16)
+	case .Separator: fill(canvas, r, p.border)
+	case .Divider:
+		fill(canvas, r, p.hover if interaction.hovered == node.id else p.canvas)
+		fill(canvas, {r.x + (r.w - 2) / 2, r.y, 2, r.h}, p.focus if interaction.focused == node.id else p.border)
+	case .Progress: paint_track(node, false)
+	}
+}
+
+@(private)
+paint_control_body :: proc(node: ^View_Node($M), look: theme.Appearance) {
+	w := node.widget
+	if len(w.children) > 0 { return }
+	r, p, canvas := node.layout.bounds, node.colors.colors, node.canvas
+	size := font_size(node)
+	line := canvas->line_height(size)
+	x := r.x + max(8, (r.w - canvas->text_width(w.label, size)) / 2)
+	label, ink := w.label, look.ink
+	#partial switch w.kind {
+	case .Menu_Item: x = r.x + 8
+	case .Slider:
+		paint_track(node, true)
+		return
+	case .Checkbox, .Radio, .Switch:
+		width: f32 = 32 if w.kind == .Switch else 15
+		mark := core.Rect{r.x + 8, r.y + (r.h - 15) / 2, width, 15}
+		fill(canvas, mark, p.accent if w.selected else p.canvas)
+		canvas->stroke_rect(mark, 1, p.border)
+		if w.kind == .Switch {
+			fill(canvas, {mark.x + (19 if w.selected else 2), mark.y + 2, 11, 11}, p.surface)
+		} else if w.selected {
+			fill(canvas, {mark.x + 4, mark.y + 4, 7, 7}, p.on_accent)
+		}
+		x = mark.x + width + 8
+	case .Text_Field:
+		paint_field(node, look.focus.a > 0)
+		return
+	}
+	canvas->text(label, x, r.y + (r.h - line) / 2, size, ink, r.x + r.w - x - 6)
+}
+
+@(private)
+paint_track :: proc(node: ^View_Node($M), thumb: bool) {
+	r, p := node.layout.bounds, node.colors.colors
+	h := min(8, r.h)
+	w := max(0, r.w - (16 if thumb else 0))
+	x := r.x + (8 if thumb else 0)
+	y := r.y + (r.h - h) / 2
+	value := w * clamp(node.widget.value, 0, 1)
+	fill(node.canvas, {x, y, w, h}, p.border)
+	fill(node.canvas, {x, y, value, h}, p.accent)
+	if thumb { fill(node.canvas, {x + value - 6, y - 2, 12, h + 4}, p.focus) }
+}
+
+@(private)
+paint_scrollbar :: proc(node: ^View_Node($M)) {
+	r := node.layout.clip
+	limit := node.layout.scroll_limit
+	h := min(r.h, max(18, r.h * r.h / (r.h + limit)))
+	y := r.y + (r.h - h) * node.layout.offset / limit
+	color := node.colors.colors.muted
+	color.a = 140
+	fill(node.canvas, {r.x + r.w - 5, y, 3, h}, color)
+}
+
+@(private)
+fill :: proc(canvas: ^Canvas, r: core.Rect, color: theme.Color) {
+	if color.a > 0 { canvas->fill(r, color) }
+}

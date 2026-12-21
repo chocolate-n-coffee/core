@@ -1,0 +1,39 @@
+---
+title: Tabs
+description: Headless tab strip layout with proportional sizing, roving tabindex, arrow navigation, and disabled items.
+---
+
+import ComponentPreview from '../../../components/ComponentPreview.astro';
+import TabsDemo from '../../../components/TabsDemo.astro';
+
+`core.tabs` lays out a horizontal group of `Tab_Item` controls sharing a `group` ID. Only the selected tab participates in the `Tab` stop order (`tab_stop`), while `Left`, `Right`, `Home`, and `End` move selection across enabled tabs.
+
+<ComponentPreview title="Tabs — Roving Focus & Disabled Guard" badge="packages/domain/interaction/widget.odin">
+  <TabsDemo slot="preview" />
+  <div slot="code">
+```odin
+items := [3]core.Tab_Item{
+	{SCENE_TAB, "Scene", false},
+	{LOCKED_TAB, "Disabled", true},
+	{NOTES_TAB, "Notebook", false},
+}
+
+core.tabs(
+	out,
+	group = 200,
+	selection = snapshot.selection,
+	items = items[:],
+	bounds = {x, y, width, 65},
+	metrics = metrics.tab,
+	measurer = measure,
+)
+```
+  </div>
+</ComponentPreview>
+
+## Behavior details
+
+- **Proportional sizing:** Each tab measures its label (`padding_x`, `padding_y`, `min_height`, `gap`). Extra horizontal width is distributed evenly; narrower bounds scale tabs proportionally while clamping to `bounds`.
+- **Roving tabindex (`tab_stop`):** Pressing `Tab` focuses the currently `selected` tab (or the first focusable tab in the group if none is selected), rather than stepping through every tab item.
+- **Keyboard navigation:** While a tab is focused, `Left` / `Right` wraps around enabled tabs in the same `group`, and `Home` / `End` jumps to the first or last enabled tab—immediately emitting `.Activate` for the new target.
+- **Disabled tabs:** Items with `disabled = true` are skipped during arrow navigation and ignored by `transition`.

@@ -1,0 +1,76 @@
+package application
+
+import "core:testing"
+import "core:mem"
+import core "cnc:cnc_core"
+
+@(test)
+motion_obeys_clock_and_accessibility :: proc(t: ^testing.T) {
+	testing.expect_value(t,transition({now_ms=5},10,100,2,8),f32(2))
+	testing.expect_value(t,transition({now_ms=60},10,100,2,8),f32(5))
+	testing.expect_value(t,transition({now_ms=110},10,100,2,8,.Spring),f32(8))
+	testing.expect_value(t,transition({reduced_motion=true},10,100,2,8),f32(8))
+	testing.expect_value(t,transition({},0,0,2,8),f32(8))
+}
+
+@(test)
+shortcut_priority_and_repeat :: proc(t: ^testing.T) {
+	commands := [?]Command(int){
+		{keycode='k', modifiers={.Super}, message=1},
+		{keycode='k', modifiers={.Super}, message=2, scope=5},
+	}
+	event := core.Native_Event{kind=.Key_Down,keycode='k',modifiers={.Super,.Caps_Lock}}
+	testing.expect_value(t,shortcut(commands[:],event,5).? or_else 0,2)
+	testing.expect_value(t,shortcut(commands[:],event,9).? or_else 0,1)
+	event.repeat = true
+	testing.expect(t,shortcut(commands[:],event,5)==nil)
+}
+
+@(test)
+million_rows_keep_last_page_visible :: proc(t: ^testing.T) {
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena)
+	defer mem.dynamic_arena_destroy(&arena)
+	canvas := test_canvas()
+	session: Session(int)
+	defer delete(session.scroll)
+	ctx, frame := test_context(int,&arena,&canvas,&session.scroll,&session.edits,{0,0,320,160})
+	list := virtual_list(&ctx,1_000_000,32,proc(ctx: ^Build_Context(int),i: int,_: rawptr)->Widget(int){
+		return button(ctx,"Row",i)
+	})
+	build_frame(&frame,&ctx,list,{})
+	session.frame = frame
+	testing.expect(t,input_session(&session,{kind=.Key,key=.End}))
+	ctx, frame = test_context(int,&arena,&canvas,&session.scroll,&session.edits,{0,0,320,160})
+	build_frame(&frame,&ctx,list,{})
+	session.frame = frame
+	nodes := inspect(&session)
+	testing.expect_value(t,len(frame.controls),5)
+	last := nodes[len(nodes)-1]
+	testing.expect(t,last.actionable && last.parent == nodes[0].id)
+	testing.expect_value(t,frame.by_id[last.id].widget.on_press.? or_else -1,999_999)
+	testing.expect_value(t,last.bounds.y,f32(128))
+}
+
+@(test)
+virtual_data_limits_widgets_to_viewport :: proc(t: ^testing.T) {
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena)
+	defer mem.dynamic_arena_destroy(&arena)
+	canvas := test_canvas()
+	offsets: map[core.ID]Scroll_State
+	defer delete(offsets)
+	edits: map[core.ID]^Field_State
+	ctx, frame := test_context(int,&arena,&canvas,&offsets,&edits,{0,0,400,128})
+	rows: [100]Tree_Row(int)
+	for &r,i in rows { r = {label="Branch",depth=i,activate=i} }
+	build_frame(&frame,&ctx,virtual_tree(&ctx,rows[:]),{})
+	testing.expect_value(t,len(frame.controls),4)
+	ctx, frame = test_context(int,&arena,&canvas,&offsets,&edits,{0,0,400,164})
+	cells: [100]Table_Row
+	for &r in cells { r.cells = {"A","B"} }
+	build_frame(&frame,&ctx,virtual_table(&ctx,{{title="Name"},{title="Value"}},cells[:]),{})
+	count := 0
+	for node in frame.nodes { if node.widget.label == "A" { count += 1 } }
+	testing.expect_value(t,count,4)
+}

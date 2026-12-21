@@ -1,0 +1,595 @@
+<div class="cnc-scaffold-demo not-content" data-scaffold-demo>
+  <div class="demo-controls">
+    <div class="demo-ctrl-row">
+      <span class="demo-label">Preset</span>
+      <div class="cnc-ctrl-group" role="group" aria-label="Scaffold preset">
+        <button type="button" class="cnc-ctrl-btn" data-preset="Full_Bars" aria-pressed="false">1 Full bars</button>
+        <button type="button" class="cnc-ctrl-btn" data-preset="Sidebar_To_Top" aria-pressed="true">2 Sidebar top</button>
+        <button type="button" class="cnc-ctrl-btn" data-preset="Full_Sidebar" aria-pressed="false">3 Full sidebar</button>
+      </div>
+    </div>
+
+    <div class="demo-ctrl-row">
+      <span class="demo-label">Viewport</span>
+      <div class="cnc-ctrl-group" role="group" aria-label="Viewport width">
+        <button type="button" class="cnc-ctrl-btn" data-width="520" aria-pressed="false">520</button>
+        <button type="button" class="cnc-ctrl-btn" data-width="760" aria-pressed="false">760</button>
+        <button type="button" class="cnc-ctrl-btn" data-width="1024" aria-pressed="true">1024</button>
+      </div>
+    </div>
+
+    <div class="demo-ctrl-row">
+      <span class="demo-label">Style</span>
+      <div class="cnc-ctrl-group" role="group" aria-label="Style">
+        <button type="button" class="cnc-ctrl-btn" data-style="stock" aria-pressed="true">Stock</button>
+        <button type="button" class="cnc-ctrl-btn" data-style="indigo" aria-pressed="false">Indigo</button>
+      </div>
+    </div>
+
+    <div class="demo-ctrl-row">
+      <span class="demo-label">Slots</span>
+      <div class="cnc-ctrl-group" role="group" aria-label="Optional slots">
+        <button type="button" class="cnc-ctrl-btn" data-slot="Top" aria-pressed="true">Top</button>
+        <button type="button" class="cnc-ctrl-btn" data-slot="Navigation" aria-pressed="true">Navigation</button>
+        <button type="button" class="cnc-ctrl-btn" data-slot="Inspector" aria-pressed="true">Inspector</button>
+        <button type="button" class="cnc-ctrl-btn" data-slot="Status" aria-pressed="true">Status</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="demo-viewport-shell">
+    <div class="demo-viewport-meta">
+      <span data-meta-summary>1024 logical units · Sidebar_To_Top</span>
+      <span data-meta-threshold>Inline Nav + Inspector (≥ 904)</span>
+    </div>
+
+    <div class="demo-window" data-theme-style="stock" data-preset="Sidebar_To_Top" data-width="1024" tabindex="0">
+      <div class="win-top" data-region="top">
+        <div class="win-top-left">
+          <button type="button" class="win-btn win-trigger" data-drawer-trigger="Navigation" hidden>Nav</button>
+          <span class="win-title">CNC Workspace</span>
+        </div>
+        <div class="win-top-right">
+          <button type="button" class="win-btn win-trigger" data-drawer-trigger="Inspector" hidden>Details</button>
+        </div>
+      </div>
+
+      <aside class="win-nav" data-region="nav">
+        <div class="win-panel-heading">Navigation</div>
+        <button type="button" class="win-nav-item" data-page="Draft" aria-pressed="true">Draft</button>
+        <button type="button" class="win-nav-item" data-page="Review" aria-pressed="false">Review</button>
+      </aside>
+
+      <main class="win-content" data-region="content">
+        <div class="win-doc-title" data-doc-title>Draft</div>
+        <p class="win-doc-copy" data-doc-copy>
+          Scaffold allocates <code>body</code> from remaining space after subtracting enabled Chrome, Navigation, and Inspector regions.
+        </p>
+      </main>
+
+      <aside class="win-inspector" data-region="inspector">
+        <div class="win-panel-heading">Inspector</div>
+        <div class="win-inspector-kv"><span>Preset</span><strong data-snap-preset>Sidebar_To_Top</strong></div>
+        <div class="win-inspector-kv"><span>Drawer</span><strong data-snap-drawer>None</strong></div>
+        <div class="win-inspector-kv"><span>Available</span><strong data-snap-avail>{}</strong></div>
+      </aside>
+
+      <footer class="win-status" data-region="status">
+        <span>CNC scaffold preview</span>
+        <span data-status-hint>Press 1 / 2 / 3 or Esc</span>
+      </footer>
+
+      <div class="win-backdrop" data-backdrop hidden></div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .cnc-scaffold-demo {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .demo-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.25rem;
+    align-items: center;
+  }
+
+  .demo-ctrl-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .demo-label {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+  }
+
+  .demo-viewport-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .demo-viewport-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+  }
+
+  .demo-window {
+    --w-surface: #141517;
+    --w-sidebar: #1b1d20;
+    --w-work: #0e0f11;
+    --w-border: #2a2d32;
+    --w-accent: #22262b;
+    --w-focus: #266852;
+    --w-ink: #f4f4f5;
+    --w-muted: #9ca3af;
+    --w-shade: rgba(12, 16, 14, 0.58);
+
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+    height: 310px;
+    margin-inline: auto;
+    border: 1px solid var(--w-border);
+    border-radius: calc(var(--radius) + 2px);
+    background: var(--w-work);
+    color: var(--w-ink);
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 168px 1fr 188px;
+    grid-template-rows: 42px 1fr 26px;
+    transition: max-width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    outline: none;
+  }
+
+  .demo-window[data-theme-style='indigo'] {
+    --w-surface: #161822;
+    --w-sidebar: #1c1f2e;
+    --w-work: #0f111a;
+    --w-border: #2e344d;
+    --w-accent: #272d44;
+    --w-focus: #6366f1;
+    --w-ink: #eef2ff;
+    --w-muted: #a5b4fc;
+  }
+
+  .demo-window[data-width='760'] {
+    max-width: 720px;
+    grid-template-columns: 168px 1fr 0px;
+  }
+
+  .demo-window[data-width='520'] {
+    max-width: 480px;
+    grid-template-columns: 0px 1fr 0px;
+  }
+
+  /* Grid placement across the 3 CNC presets */
+  .win-top {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    background: var(--w-surface);
+    border-bottom: 1px solid var(--w-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline: 0.75rem;
+    z-index: 2;
+  }
+
+  .win-nav {
+    grid-column: 1;
+    grid-row: 2;
+    background: var(--w-sidebar);
+    border-right: 1px solid var(--w-border);
+    padding: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    z-index: 4;
+  }
+
+  .win-content {
+    grid-column: 2;
+    grid-row: 2;
+    padding: 1rem 1.25rem;
+    overflow: auto;
+    background: var(--w-work);
+  }
+
+  .win-inspector {
+    grid-column: 3;
+    grid-row: 2;
+    background: var(--w-sidebar);
+    border-left: 1px solid var(--w-border);
+    padding: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    z-index: 4;
+  }
+
+  .win-status {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    background: var(--w-surface);
+    border-top: 1px solid var(--w-border);
+    padding-inline: 0.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--sl-font-mono);
+    font-size: 0.68rem;
+    color: var(--w-muted);
+    z-index: 2;
+  }
+
+  /* Preset 2: Sidebar reaches top */
+  .demo-window[data-preset='Sidebar_To_Top'][data-nav-inline='true'] .win-top {
+    grid-column: 2 / -1;
+  }
+  .demo-window[data-preset='Sidebar_To_Top'][data-nav-inline='true'] .win-nav {
+    grid-row: 1 / 3;
+  }
+
+  /* Preset 3: Sidebar reaches top and bottom */
+  .demo-window[data-preset='Full_Sidebar'][data-nav-inline='true'] .win-top {
+    grid-column: 2 / -1;
+  }
+  .demo-window[data-preset='Full_Sidebar'][data-nav-inline='true'] .win-status {
+    grid-column: 2 / -1;
+  }
+  .demo-window[data-preset='Full_Sidebar'][data-nav-inline='true'] .win-nav {
+    grid-row: 1 / 4;
+  }
+
+  .win-top-left,
+  .win-top-right {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .win-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .win-panel-heading {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--w-muted);
+    margin-bottom: 0.25rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .win-btn {
+    appearance: none;
+    border: 1px solid var(--w-border);
+    background: var(--w-surface);
+    color: var(--w-ink);
+    font-family: var(--sl-font);
+    font-size: 0.72rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+
+  .win-btn[aria-expanded='true'] {
+    background: var(--w-accent);
+    border-color: var(--w-focus);
+  }
+
+  .win-nav-item {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--w-muted);
+    text-align: left;
+    font-size: 0.78rem;
+    padding: 0.35rem 0.55rem;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+
+  .win-nav-item:hover {
+    background: var(--w-accent);
+    color: var(--w-ink);
+  }
+
+  .win-nav-item[aria-pressed='true'] {
+    background: var(--w-accent);
+    color: var(--w-ink);
+    border-color: var(--w-focus);
+  }
+
+  .win-doc-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0.45rem;
+  }
+
+  .win-doc-copy {
+    font-size: 0.78rem;
+    line-height: 1.55;
+    color: var(--w-muted);
+    margin: 0;
+  }
+
+  .win-inspector-kv {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.72rem;
+    padding-block: 0.22rem;
+    border-bottom: 1px dashed var(--w-border);
+  }
+
+  .win-inspector-kv span {
+    color: var(--w-muted);
+  }
+
+  .win-inspector-kv strong {
+    font-family: var(--sl-font-mono);
+    font-weight: 500;
+    color: var(--w-ink);
+  }
+
+  /* Drawer mode */
+  .win-nav[data-drawer='closed'],
+  .win-inspector[data-drawer='closed'] {
+    display: none;
+  }
+
+  .win-nav[data-drawer='open'] {
+    position: absolute;
+    left: 0;
+    top: 42px;
+    bottom: 26px;
+    width: 176px;
+    box-shadow: 8px 0 24px rgba(0, 0, 0, 0.45);
+    z-index: 6;
+  }
+
+  .win-inspector[data-drawer='open'] {
+    position: absolute;
+    right: 0;
+    top: 42px;
+    bottom: 26px;
+    width: 196px;
+    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.45);
+    z-index: 6;
+  }
+
+  .demo-window[data-has-top='false'] .win-nav[data-drawer='open'],
+  .demo-window[data-has-top='false'] .win-inspector[data-drawer='open'] {
+    top: 0;
+  }
+
+  .demo-window[data-has-status='false'] .win-nav[data-drawer='open'],
+  .demo-window[data-has-status='false'] .win-inspector[data-drawer='open'] {
+    bottom: 0;
+  }
+
+  .win-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--w-shade);
+    z-index: 5;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+</style>
+
+<script>
+  function initScaffoldDemos() {
+    document.querySelectorAll<HTMLElement>('[data-scaffold-demo]').forEach((root) => {
+      if (root.dataset.bound === 'true') return;
+      root.dataset.bound = 'true';
+
+      const win = root.querySelector<HTMLElement>('.demo-window')!;
+      const topEl = root.querySelector<HTMLElement>('[data-region="top"]')!;
+      const navEl = root.querySelector<HTMLElement>('[data-region="nav"]')!;
+      const inspEl = root.querySelector<HTMLElement>('[data-region="inspector"]')!;
+      const statusEl = root.querySelector<HTMLElement>('[data-region="status"]')!;
+      const backdrop = root.querySelector<HTMLElement>('[data-backdrop]')!;
+      const navTrigger = root.querySelector<HTMLButtonElement>('[data-drawer-trigger="Navigation"]')!;
+      const inspTrigger = root.querySelector<HTMLButtonElement>('[data-drawer-trigger="Inspector"]')!;
+
+      const metaSummary = root.querySelector<HTMLElement>('[data-meta-summary]')!;
+      const metaThreshold = root.querySelector<HTMLElement>('[data-meta-threshold]')!;
+      const snapPreset = root.querySelector<HTMLElement>('[data-snap-preset]')!;
+      const snapDrawer = root.querySelector<HTMLElement>('[data-snap-drawer]')!;
+      const snapAvail = root.querySelector<HTMLElement>('[data-snap-avail]')!;
+      const docTitle = root.querySelector<HTMLElement>('[data-doc-title]')!;
+      const docCopy = root.querySelector<HTMLElement>('[data-doc-copy]')!;
+
+      const state = {
+        preset: 'Sidebar_To_Top' as 'Full_Bars' | 'Sidebar_To_Top' | 'Full_Sidebar',
+        width: 1024 as 520 | 760 | 1024,
+        style: 'stock' as 'stock' | 'indigo',
+        drawer: 'None' as 'None' | 'Navigation' | 'Inspector',
+        page: 'Draft' as 'Draft' | 'Review',
+        slots: new Set(['Top', 'Navigation', 'Inspector', 'Status']),
+      };
+
+      const render = () => {
+        const hasTop = state.slots.has('Top');
+        const hasNav = state.slots.has('Navigation');
+        const hasInsp = state.slots.has('Inspector');
+        const hasStatus = state.slots.has('Status');
+
+        const navInline = hasNav && state.width >= 660;
+        const inspInline = hasInsp && state.width >= (navInline ? 904 : 692);
+        const avail: string[] = [];
+        if (hasNav && !navInline) avail.push('Navigation');
+        if (hasInsp && !inspInline) avail.push('Inspector');
+
+        if (state.drawer !== 'None' && !avail.includes(state.drawer)) {
+          state.drawer = 'None';
+        }
+
+        win.dataset.preset = state.preset;
+        win.dataset.width = String(state.width);
+        win.dataset.themeStyle = state.style;
+        win.dataset.navInline = navInline ? 'true' : 'false';
+        win.dataset.hasTop = hasTop ? 'true' : 'false';
+        win.dataset.hasStatus = hasStatus ? 'true' : 'false';
+
+        // Adjust grid columns dynamically when optional slots are disabled
+        const colNav = navInline ? '168px' : '0px';
+        const colInsp = inspInline ? '188px' : '0px';
+        const rowTop = hasTop ? '42px' : '0px';
+        const rowStatus = hasStatus ? '26px' : '0px';
+        win.style.gridTemplateColumns = `${colNav} 1fr ${colInsp}`;
+        win.style.gridTemplateRows = `${rowTop} 1fr ${rowStatus}`;
+
+        topEl.hidden = !hasTop;
+        statusEl.hidden = !hasStatus;
+
+        if (!hasNav) {
+          navEl.hidden = true;
+          navEl.dataset.drawer = 'closed';
+        } else if (navInline) {
+          navEl.hidden = false;
+          navEl.dataset.drawer = 'inline';
+        } else {
+          navEl.hidden = state.drawer !== 'Navigation';
+          navEl.dataset.drawer = state.drawer === 'Navigation' ? 'open' : 'closed';
+        }
+
+        if (!hasInsp) {
+          inspEl.hidden = true;
+          inspEl.dataset.drawer = 'closed';
+        } else if (inspInline) {
+          inspEl.hidden = false;
+          inspEl.dataset.drawer = 'inline';
+        } else {
+          inspEl.hidden = state.drawer !== 'Inspector';
+          inspEl.dataset.drawer = state.drawer === 'Inspector' ? 'open' : 'closed';
+        }
+
+        navTrigger.hidden = !avail.includes('Navigation');
+        inspTrigger.hidden = !avail.includes('Inspector');
+        navTrigger.setAttribute('aria-expanded', state.drawer === 'Navigation' ? 'true' : 'false');
+        inspTrigger.setAttribute('aria-expanded', state.drawer === 'Inspector' ? 'true' : 'false');
+        backdrop.hidden = state.drawer === 'None';
+
+        metaSummary.textContent = `${state.width} logical units · ${state.preset}`;
+        metaThreshold.textContent =
+          state.width < 660
+            ? 'Both panels in drawers (< 660)'
+            : state.width < 904
+              ? 'Nav inline, Inspector drawer (660..903)'
+              : 'Inline Nav + Inspector (≥ 904)';
+
+        snapPreset.textContent = state.preset;
+        snapDrawer.textContent = state.drawer;
+        snapAvail.textContent = avail.length ? `{${avail.join(', ')}}` : '{}';
+
+        docTitle.textContent = state.page;
+        docCopy.textContent =
+          state.page === 'Draft'
+            ? 'Scaffold computes every slot rectangle deterministically from viewport, preset, and Style_Metrics—zero retained widget graph.'
+            : 'Changing preset, style, or viewport width preserves active selection and closes drawers on navigation activation.';
+
+        root.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) => {
+          b.setAttribute('aria-pressed', b.dataset.preset === state.preset ? 'true' : 'false');
+        });
+        root.querySelectorAll<HTMLButtonElement>('[data-width]').forEach((b) => {
+          b.setAttribute('aria-pressed', Number(b.dataset.width) === state.width ? 'true' : 'false');
+        });
+        root.querySelectorAll<HTMLButtonElement>('[data-style]').forEach((b) => {
+          b.setAttribute('aria-pressed', b.dataset.style === state.style ? 'true' : 'false');
+        });
+        root.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach((b) => {
+          b.setAttribute('aria-pressed', state.slots.has(b.dataset.slot!) ? 'true' : 'false');
+        });
+        root.querySelectorAll<HTMLButtonElement>('[data-page]').forEach((b) => {
+          b.setAttribute('aria-pressed', b.dataset.page === state.page ? 'true' : 'false');
+        });
+      };
+
+      root.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) => {
+        b.addEventListener('click', () => {
+          state.preset = b.dataset.preset as typeof state.preset;
+          render();
+        });
+      });
+      root.querySelectorAll<HTMLButtonElement>('[data-width]').forEach((b) => {
+        b.addEventListener('click', () => {
+          state.width = Number(b.dataset.width) as typeof state.width;
+          render();
+        });
+      });
+      root.querySelectorAll<HTMLButtonElement>('[data-style]').forEach((b) => {
+        b.addEventListener('click', () => {
+          state.style = b.dataset.style as typeof state.style;
+          render();
+        });
+      });
+      root.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const slot = b.dataset.slot!;
+          if (state.slots.has(slot)) state.slots.delete(slot);
+          else state.slots.add(slot);
+          render();
+        });
+      });
+      root.querySelectorAll<HTMLButtonElement>('[data-page]').forEach((b) => {
+        b.addEventListener('click', () => {
+          state.page = b.dataset.page as typeof state.page;
+          state.drawer = 'None';
+          render();
+        });
+      });
+      navTrigger.addEventListener('click', () => {
+        state.drawer = state.drawer === 'Navigation' ? 'None' : 'Navigation';
+        render();
+      });
+      inspTrigger.addEventListener('click', () => {
+        state.drawer = state.drawer === 'Inspector' ? 'None' : 'Inspector';
+        render();
+      });
+      backdrop.addEventListener('click', () => {
+        state.drawer = 'None';
+        render();
+      });
+      win.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && state.drawer !== 'None') {
+          state.drawer = 'None';
+          render();
+        } else if (e.key === '1') {
+          state.preset = 'Full_Bars';
+          render();
+        } else if (e.key === '2') {
+          state.preset = 'Sidebar_To_Top';
+          render();
+        } else if (e.key === '3') {
+          state.preset = 'Full_Sidebar';
+          render();
+        }
+      });
+
+      render();
+    });
+  }
+
+  initScaffoldDemos();
+  document.addEventListener('astro:page-load', initScaffoldDemos);
+</script>

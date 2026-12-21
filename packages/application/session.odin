@@ -1,0 +1,148 @@
+package application
+
+import "core:mem"
+import "core:time"
+import nav "cnc:domain/navigation"
+import core "cnc:cnc_core"
+import state "cnc:cnc_state"
+import theme "cnc:cnc_theme"
+
+@(private)
+Scroll_State :: struct { offset: f32, frame: u64 }
+
+Session :: struct($M: typeid) {
+	ref: state.Ref(M),
+	canvas: Canvas,
+	services: Services,
+	arena: mem.Dynamic_Arena,
+	frame: Frame(M),
+	navigation: nav.Navigation,
+	scroll: map[core.ID]Scroll_State,
+	edits: map[core.ID]^Field_State,
+	input_field, drag_slider: core.ID,
+	frame_number: u64,
+	profile: Frame_Profile,
+	clock: Clock,
+}
+
+init_session :: proc(session: ^Session($M), ref: state.Ref(M), preset: core.Preset, canvas: Canvas, services: Services) {
+	session^ = {ref = ref, navigation = {scene = {preset = preset}}, canvas = canvas, services = services}
+	mem.dynamic_arena_init(&session.arena)
+	session.scroll = make(map[core.ID]Scroll_State)
+}
+
+destroy_session :: proc(session: ^Session($M)) {
+	destroy_fields(&session.edits)
+	delete(session.scroll)
+	mem.dynamic_arena_destroy(&session.arena)
+	session^ = {}
+}
+
+draw_session :: proc(session: ^Session($M), snapshot: $S, view: proc(S, ^Build_Context(M)) -> Widget(M),
+	tokens: theme.Theme, viewport: core.Rect) {
+	start := time.tick_now()
+	mem.dynamic_arena_reset(&session.arena)
+	session.frame_number += 1
+	allocator := mem.dynamic_arena_allocator(&session.arena)
+	ctx := Build_Context(M){allocator, viewport, tokens, session.clock}
+	session.frame = {canvas = &session.canvas, allocator = allocator,
+		nodes = make([dynamic]^View_Node(M), 0, 64, allocator),
+		controls = make([dynamic]core.Control, 0, 32, allocator),
+		by_id = make(map[core.ID]^View_Node(M), 32, allocator),
+		scroll = &session.scroll, edits = &session.edits, clock = session.clock, sequence = session.frame_number}
+	root := view(snapshot, &ctx)
+	build_frame(&session.frame, &ctx, root, session.navigation.scene)
+	frame := &session.frame
+	nav.sync_focus(&session.navigation, frame.controls[:], frame.modal, frame.scaffold, &frame.shell)
+	sync_field_focus(session)
+	layout := time.tick_since(start)
+	paint_frame(&session.frame, viewport, tokens, session.navigation.scene.interaction)
+	session.profile = {session.frame_number, len(frame.nodes), len(frame.controls), layout, time.tick_since(start) - layout}
+	// A short grace period preserves offsets while a drawer is closed or replaced.
+	if session.frame_number % 120 == 0 {
+		stale := make([dynamic]core.ID, 0, 8, allocator)
+		for id, entry in session.scroll {
+			if session.frame_number - entry.frame > 120 && id not_in session.frame.by_id { append(&stale, id) }
+		}
+		for id in stale { delete_key(&session.scroll, id) }
+		clear(&stale)
+		for id, entry in session.edits {
+			if session.frame_number - entry.frame > 120 && id != session.input_field { append(&stale, id) }
+		}
+		for id in stale { release_field(&session.edits, id) }
+	}
+}
+
+input_session :: proc(session: ^Session($M), input: core.Input) -> bool {
+	frame := &session.frame
+	if frame.modal {
+		outside := input.kind == .Down && !core.contains(frame.modal_bounds, input.x, input.y)
+		escape := input.kind == .Key && input.key == .Escape
+		if outside || escape {
+			if message, present := frame.modal_dismiss.?; present { return state.send(session.ref, message) }
+			return false
+		}
+	}
+	if dismiss, open := frame.popup_dismiss.?; open {
+		outside := input.kind == .Down && !core.contains(frame.popup_bounds, input.x, input.y) &&
+			!core.contains(frame.popup_anchor, input.x, input.y)
+		if outside || (input.kind == .Key && input.key == .Escape) { return state.send(session.ref, dismiss) }
+	}
+	if input.kind == .Wheel && scroll_at(frame, &session.scroll, input) { return true }
+	if input.kind == .Key && scroll_key(frame, &session.scroll, session.navigation.scene.interaction.focused, input.key) { return true }
+	changed, activation := nav.dispatch(&session.navigation, frame.controls[:], frame.scaffold, &frame.shell, input)
+	if event, ok := activation.?; ok {
+		node := frame.by_id[event.id]
+		if node == nil { return changed }
+		if node.widget.close_drawer && session.navigation.scene.drawer != .None {
+			core.close_drawer(&session.navigation.scene)
+			changed = true
+		}
+		if message, present := node.widget.on_press.?; present { return state.send(session.ref, message) }
+	}
+	return changed
+}
+
+@(private)
+scroll_at :: proc(frame: ^Frame($M), offsets: ^map[core.ID]Scroll_State, input: core.Input) -> bool {
+	for i := len(frame.nodes) - 1; i >= max(0, frame.modal_layer); i -= 1 {
+		node := frame.nodes[i]
+		if !node.layout.box.scroll || !core.contains(node.layout.clip, input.x, input.y) { continue }
+		if !frame.modal && frame.shell.drawer != .None && node.zone != core.view_zone(core.drawer_view(frame.shell.drawer)) { continue }
+		next := clamp(node.layout.offset + input.wheel, 0, node.layout.scroll_limit)
+		if next == node.layout.offset { continue }
+		offsets^[node.id] = {next, frame.sequence}
+		return true
+	}
+	return false
+}
+
+@(private)
+scroll_key :: proc(frame: ^Frame($M), offsets: ^map[core.ID]Scroll_State, focus: core.ID, key: core.Key) -> bool {
+	if key != .Page_Up && key != .Page_Down && key != .Home && key != .End { return false }
+	control := frame.by_id[focus]
+	if control != nil {
+		if control.widget.kind == .Text_Field { return false }
+		if key == .Home || key == .End {
+			if active, found := core.lookup(frame.controls[:], focus); found && core.grouped(active.role) { return false }
+		}
+	}
+	zone := .Content if frame.shell.drawer == .None else core.view_zone(core.drawer_view(frame.shell.drawer))
+	for node in frame.nodes[max(0, frame.modal_layer):] {
+		if (!frame.modal && node.zone != zone) || node.layout.scroll_limit <= 0 { continue }
+		page := max(1, node.layout.bounds.h - 24)
+		next := node.layout.offset
+		#partial switch key {
+		case .Page_Up: next -= page
+		case .Page_Down: next += page
+		case .Home: next = 0
+		case .End: next = node.layout.scroll_limit
+		}
+		next = clamp(next, 0, node.layout.scroll_limit)
+		if next != node.layout.offset {
+			offsets^[node.id] = {next, frame.sequence}
+			return true
+		}
+	}
+	return false
+}

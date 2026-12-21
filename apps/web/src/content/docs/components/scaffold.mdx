@@ -1,0 +1,51 @@
+---
+title: Scaffold
+description: Adaptive desktop workspace layout with three presets, optional slots, and automatic drawer fallbacks.
+---
+
+import ComponentPreview from '../../../components/ComponentPreview.astro';
+import ScaffoldDemo from '../../../components/ScaffoldDemo.astro';
+
+`Scaffold` arranges a workspace from a viewport `Rect`, optional `Slots` (`{.Top, .Navigation, .Inspector, .Status}`), a `Preset`, and `Scaffold_Metrics`. Empty slots consume zero space and never generate drawer triggers.
+
+<ComponentPreview title="Scaffold — Adaptive Layout & Drawers" badge="packages/domain/layout/scaffold.odin">
+  <ScaffoldDemo slot="preview" />
+  <div slot="code">
+```odin
+DEFAULT_SCAFFOLD :: Scaffold_Metrics{
+	top_height      = 52,
+	status_height   = 30,
+	nav_width       = 212,
+	inspector_width = 244,
+	content_min     = 448,
+}
+
+layout := core.arrange_scaffold(viewport, core.Scaffold{
+	slots   = {.Top, .Navigation, .Inspector, .Status},
+	preset  = .Sidebar_To_Top,
+	drawer  = .None,
+	metrics = core.DEFAULT_SCAFFOLD,
+})
+```
+  </div>
+</ComponentPreview>
+
+## Layout presets
+
+| Preset | Sidebar (`Navigation`) | Top &amp; Status bars |
+| --- | --- | --- |
+| `.Full_Bars` | Sits between top bar and status bar | Both span the full window width |
+| `.Sidebar_To_Top` | Reaches the top edge of the window | Top bar starts beside sidebar; status bar spans full width |
+| `.Full_Sidebar` | Reaches both top and bottom edges | Both bars start beside the sidebar |
+
+The user's chosen `Preset` stays intact even when the window narrows and panels collapse into drawers—restoring the window width restores the exact inline geometry.
+
+## Responsive thresholds
+
+With `DEFAULT_SCAFFOLD` (`nav_width = 212`, `inspector_width = 244`, `content_min = 448`):
+
+- **`width >= 904`** (`212 + 244 + 448`): Both `Navigation` and `Inspector` render inline beside `Content`.
+- **`660 <= width < 904`** (`212 + 448`): `Navigation` remains inline; `Inspector` moves into `layout.available` and opens as an overlay drawer via **Details**.
+- **`width < 660`**: Both `Navigation` (**Nav**) and `Inspector` (**Details**) collapse into drawers.
+
+When a drawer is open, clicks outside the drawer or pressing **Escape** closes it, and focus returns cleanly to the trigger button.

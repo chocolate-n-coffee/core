@@ -1,0 +1,195 @@
+<div class="cnc-actor-demo not-content" data-actor-demo>
+  <div class="actor-toolbar">
+    <div class="cnc-ctrl-group">
+      <button type="button" class="cnc-ctrl-btn" data-act="start">Start actor</button>
+      <button type="button" class="cnc-ctrl-btn" data-act="load">Send .Load</button>
+      <button type="button" class="cnc-ctrl-btn" data-act="stop">Stop actor</button>
+      <button type="button" class="cnc-ctrl-btn" data-act="late">Deliver stale reply</button>
+    </div>
+    <span class="cnc-pill" data-actor-badge>
+      <span class="cnc-pill-dot" aria-hidden="true"></span>
+      <span data-actor-state>Active · Ref(id=1)</span>
+    </span>
+  </div>
+
+  <div class="actor-grid">
+    <div class="actor-box">
+      <div class="actor-box-title">Actor Snapshot</div>
+      <div class="actor-kv"><span>Status</span><strong data-snap-status>Idle</strong></div>
+      <div class="actor-kv"><span>Epoch / Actor_ID</span><strong data-snap-id>1</strong></div>
+      <div class="actor-kv"><span>Pending Effects</span><strong data-snap-effects>0</strong></div>
+    </div>
+
+    <div class="actor-box">
+      <div class="actor-box-title">Runtime Delivery Log</div>
+      <div class="actor-log" data-actor-log></div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .cnc-actor-demo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .actor-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+  }
+
+  .actor-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+    gap: 0.75rem;
+  }
+
+  @media (max-width: 680px) {
+    .actor-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .actor-box {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--cnc-surface);
+    padding: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .actor-box-title {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--foreground);
+    margin-bottom: 0.15rem;
+  }
+
+  .actor-kv {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    padding-block: 0.2rem;
+    border-bottom: 1px dashed var(--border);
+  }
+
+  .actor-kv span {
+    color: var(--muted-foreground);
+  }
+
+  .actor-kv strong {
+    font-family: var(--sl-font-mono);
+    font-weight: 500;
+  }
+
+  .actor-log {
+    font-family: var(--sl-font-mono);
+    font-size: 0.7rem;
+    color: var(--muted-foreground);
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-height: 84px;
+  }
+
+  .actor-log :global(.ok) {
+    color: oklch(79% 0.16 152);
+  }
+
+  .actor-log :global(.drop) {
+    color: oklch(76% 0.16 25);
+  }
+</style>
+
+<script>
+  function initActorDemos() {
+    document.querySelectorAll<HTMLElement>('[data-actor-demo]').forEach((root) => {
+      if (root.dataset.bound === 'true') return;
+      root.dataset.bound = 'true';
+
+      const stateLabel = root.querySelector<HTMLElement>('[data-actor-state]')!;
+      const snapStatus = root.querySelector<HTMLElement>('[data-snap-status]')!;
+      const snapId = root.querySelector<HTMLElement>('[data-snap-id]')!;
+      const snapEffects = root.querySelector<HTMLElement>('[data-snap-effects]')!;
+      const logEl = root.querySelector<HTMLElement>('[data-actor-log]')!;
+
+      let nextId = 1;
+      let activeId: number | null = 1;
+      let status = 'Idle';
+      let staleRefId = 1;
+      let pendingEffects = 0;
+      let logs: string[] = ['<div class="ok">start(&runtime, &actor) -> Ref{id=1}</div>'];
+
+      const render = () => {
+        stateLabel.textContent = activeId ? `Active · Ref(id=${activeId})` : 'Stopped · entry removed';
+        snapStatus.textContent = status;
+        snapId.textContent = activeId ? String(activeId) : '0 (detached)';
+        snapEffects.textContent = String(pendingEffects);
+        logEl.innerHTML = logs.join('');
+      };
+
+      const push = (html: string) => {
+        logs.unshift(html);
+        logs = logs.slice(0, 5);
+        render();
+      };
+
+      root.querySelector<HTMLButtonElement>('[data-act="start"]')!.addEventListener('click', () => {
+        if (activeId) {
+          push(`<div class="drop">start() ignored: actor already active (id=${activeId})</div>`);
+          return;
+        }
+        nextId += 1;
+        activeId = nextId;
+        staleRefId = nextId;
+        status = 'Idle';
+        pendingEffects = 0;
+        push(`<div class="ok">start(&runtime, &actor) -> Ref{id=${activeId}}</div>`);
+      });
+
+      root.querySelector<HTMLButtonElement>('[data-act="load"]')!.addEventListener('click', () => {
+        if (!activeId) {
+          push(`<div class="drop">send(ref, .Load) -> false (stopped)</div>`);
+          return;
+        }
+        status = 'Loading';
+        pendingEffects += 1;
+        staleRefId = activeId;
+        push(`<div class="ok">send(id=${activeId}, .Load) -> Command.Fetch_Data</div>`);
+      });
+
+      root.querySelector<HTMLButtonElement>('[data-act="stop"]')!.addEventListener('click', () => {
+        if (!activeId) {
+          push(`<div class="drop">stop() no-op: already stopped</div>`);
+          return;
+        }
+        const stopped = activeId;
+        activeId = null;
+        status = 'Detached';
+        push(`<div class="drop">stop(&runtime, ${stopped}) -> detached + children stopped</div>`);
+      });
+
+      root.querySelector<HTMLButtonElement>('[data-act="late"]')!.addEventListener('click', () => {
+        if (activeId === staleRefId && pendingEffects > 0) {
+          pendingEffects -= 1;
+          status = 'Ready';
+          push(`<div class="ok">send(Ref{id=${staleRefId}}, .Loaded) -> true (applied)</div>`);
+        } else {
+          pendingEffects = Math.max(0, pendingEffects - 1);
+          push(`<div class="drop">send(Ref{id=${staleRefId}}, .Loaded) -> false (stale ref rejected)</div>`);
+        }
+      });
+
+      render();
+    });
+  }
+
+  initActorDemos();
+  document.addEventListener('astro:page-load', initActorDemos);
+</script>

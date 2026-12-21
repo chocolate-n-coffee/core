@@ -1,0 +1,45 @@
+---
+title: State Runtime
+description: XState-inspired typed actors, pure transitions, separate Command effects, and stale-reply protection in cnc_state.
+---
+
+import ComponentPreview from '../../../components/ComponentPreview.astro';
+import ActorDemo from '../../../components/ActorDemo.astro';
+
+`packages/cnc_state` implements a lightweight, type-safe actor runtime modeled after XState. State machines never perform side effects inside `transition`—instead, a transition returns `(next_snapshot, Maybe(Command))`, and `Machine.execute` runs the command separately.
+
+<ComponentPreview title="Actor Lifecycle & Stale Ref Guard" badge="packages/cnc_state/actor.odin">
+  <ActorDemo slot="preview" />
+  <div slot="code">
+```odin
+Machine :: struct($Snapshot, $Event, $Command: typeid) {
+	transition: proc(snapshot: Snapshot, event: Event) -> (Snapshot, Maybe(Command)),
+	execute:    proc(user: rawptr, destination: Ref(Event), command: Command),
+	user:       rawptr,
+}
+
+// Start a root or child actor
+root := state.start(&runtime, &catalog, Story.Button, {catalog_transition, restart_preview, &book})
+child := state.start(&runtime, &preview, initial, {preview_transition, nil, nil}, parent = root.id)
+
+// Stopping the parent automatically detaches children and invalidates old Refs
+state.stop(&runtime, root.id)
+```
+  </div>
+</ComponentPreview>
+
+## Core guarantees
+
+### 1. Sequential event draining
+Each actor maintains a `pending: [dynamic]Event` queue and a `draining` guard. If an observer or effect synchronously calls `state.send` back into the same actor, the event is queued and processed strictly in FIFO order after the current transition completes.
+
+### 2. Identity-based `Ref(Event)` handles
+A `Ref(E)` stores `{runtime: ^Runtime, id: Actor_ID}` rather than a raw actor pointer:
+- Calling `state.stop(&runtime, id)` removes the entry from `runtime.entries` and detaches the actor.
+- Any worker or effect holding an old `Ref(E)` that calls `state.send(ref, result)` receives `false` and cannot mutate a stopped actor or a newly started replacement.
+
+### 3. Parent–child lifecycle
+Passing `parent = parent_ref.id` to `state.start` links the child to its parent. Stopping the parent recursively stops all descendant actors. `state.shutdown(&runtime)` cleanly stops every remaining actor on exit.
+
+### 4. Observer subscriptions
+`state.subscribe(&actor, notify, user)` registers a typed callback `(user, event, before, after)` invoked after every transition—even when a guard keeps `before == after`. This powers the live State Inspector in `apps/storybook`.

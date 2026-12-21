@@ -1,0 +1,28 @@
+$schema: "https://moonrepo.dev/schemas/project.json"
+language: typescript
+stack: frontend
+type: application
+
+tasks:
+  dev:
+    command: npm run dev
+    local: true
+  build:
+    command: npm run build
+    inputs:
+      - src/**/*
+      - public/**/*
+      - astro.config.mjs
+      - package.json
+      - tsconfig.json
+    outputs:
+      - dist
+  preview:
+    command: npm run preview
+    local: true
+  check:
+    command: npx astro check
+    inputs:
+      - src/**/*
+      - astro.config.mjs
+      - tsconfig.json
