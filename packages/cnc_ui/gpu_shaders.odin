@@ -2,25 +2,37 @@ package cnc_ui
 
 import sdl "vendor:sdl3"
 
-CANVAS_SHADER_FORMATS :: sdl.GPUShaderFormat{.MSL, .SPIRV}
+when ODIN_OS == .Darwin {
+	CANVAS_SHADER_FORMATS :: sdl.GPUShaderFormat{.MSL, .SPIRV}
+} else {
+	CANVAS_SHADER_FORMATS :: sdl.GPUShaderFormat{.SPIRV}
+}
+
+@(private)
+canvas_shader_format :: proc(available: sdl.GPUShaderFormat) -> sdl.GPUShaderFormat {
+	supported := available & CANVAS_SHADER_FORMATS
+	if .MSL in supported { return {.MSL} }
+	if .SPIRV in supported { return {.SPIRV} }
+	return {}
+}
 
 // Generate each .spv with glslangValidator -V canvas.<stage> -o canvas.<stage>.spv.
 @(private)
 create_canvas_pipeline :: proc(device: ^sdl.GPUDevice, format: sdl.GPUTextureFormat) -> ^sdl.GPUGraphicsPipeline {
-	formats := sdl.GetGPUShaderFormats(device)
-	shader_format: sdl.GPUShaderFormat
-	vertex_bytes, fragment_bytes: []byte
-	vertex_entry, fragment_entry: cstring
-	if .MSL in formats {
-		shader_format = {.MSL}
-		vertex_bytes = #load("assets/canvas.metal")
-		fragment_bytes = vertex_bytes
-		vertex_entry, fragment_entry = "canvas_vertex", "canvas_fragment"
-	} else {
-		shader_format = {.SPIRV}
-		vertex_bytes = #load("assets/canvas.vert.spv")
-		fragment_bytes = #load("assets/canvas.frag.spv")
-		vertex_entry, fragment_entry = "main", "main"
+	shader_format := canvas_shader_format(sdl.GetGPUShaderFormats(device))
+	if shader_format == {} {
+		sdl.SetError("No compatible CNC canvas shader format")
+		return nil
+	}
+	vertex_bytes := #load("assets/canvas.vert.spv")
+	fragment_bytes := #load("assets/canvas.frag.spv")
+	vertex_entry, fragment_entry := cstring("main"), cstring("main")
+	when ODIN_OS == .Darwin {
+		if .MSL in shader_format {
+			vertex_bytes = #load("assets/canvas.metal")
+			fragment_bytes = vertex_bytes
+			vertex_entry, fragment_entry = "canvas_vertex", "canvas_fragment"
+		}
 	}
 
 	vertex := sdl.CreateGPUShader(device, {

@@ -1,0 +1,36 @@
+---
+import samples from '../gallery.json';
+const sorted = [...samples].sort((a,b)=>a.name.localeCompare(b.name));
+---
+<p>Browse {sorted.length} native examples. Each page includes light and dark captures, the Odin source and its API. Try them in <a href="/guides/macos/#open-the-native-gallery">Workbench</a>.</p>
+<div class="catalog not-content">
+  <input type="search" placeholder="Find a component or API…" aria-label="Find a component"/>
+  <p aria-live="polite">{sorted.length} components</p>
+  <nav aria-label="Component directory">
+    {sorted.map(s=><a href={'/components/'+s.slug+'/'} data-api={s.api}>{s.name}<span aria-hidden="true">→</span></a>)}
+  </nav>
+</div>
+<script>
+  const entries = [...document.querySelectorAll<HTMLAnchorElement>('.catalog a')];
+  function redirectLegacyLink(){
+    const link=entries.find(a=>a.pathname==='/components/'+location.hash.slice(1)+'/');
+    if(link) location.replace(link.href);
+  }
+  redirectLegacyLink();
+  window.addEventListener('hashchange',redirectLegacyLink);
+  const input=document.querySelector<HTMLInputElement>('.catalog input')!;
+  input.oninput=()=>{
+    const query=input.value.trim().toLowerCase();
+    for(const a of entries) a.hidden=!(a.textContent+' '+a.dataset.api).toLowerCase().includes(query);
+    const n=entries.filter(a=>!a.hidden).length;
+    document.querySelector('.catalog p')!.textContent=n?n+' of '+entries.length+' components':'No matches. Try “input” or “chart”.';
+  };
+  input.onkeydown=e=>{if(e.key==='Enter') entries.find(a=>!a.hidden)?.click()};
+</script>
+<style>
+  input{width:100%;border:1px solid var(--cnc-border);border-radius:2rem;padding:.75rem 1.25rem;color:var(--cnc-ink);background:var(--paper);font:inherit}
+  p{font-size:.85rem;margin:.7rem 0}
+  nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.65rem}
+  a:not([hidden]){display:flex;justify-content:space-between;align-items:center;padding:.85rem 1rem;background:var(--paper);border:1px solid var(--cnc-border);border-radius:9px;color:var(--cnc-ink);text-decoration:none}
+  a:hover{border-color:var(--rust)}span{color:var(--rust)}
+</style>

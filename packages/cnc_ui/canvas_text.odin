@@ -102,6 +102,7 @@ Text_Entry :: struct {
 @(private)
 release_label :: proc(canvas: ^Canvas, label: ^ttf.Text) {
 	if label == nil { return }
+	canvas.gpu.generation += 1 // Cached vertices may refer to these atlas slots.
 	// Eviction can happen after vertices reference this label's atlas slots.
 	if canvas.gpu.command != nil {
 		append(&canvas.gpu.frame_text, label)
@@ -187,9 +188,31 @@ fit_text :: proc(font: ^ttf.Font, value: string, width: c.int) -> (fitted: strin
 	}
 }
 
+// SDL_ttf adds pages as the glyph set grows. Keep large faces in a separate
+// engine so that one heading never invalidates cached body-text vertices.
+@(private)
+paint_engine :: proc(canvas: ^Canvas, font: ^ttf.Font) -> ^ttf.TextEngine {
+	if canvas.gpu.device == nil { return canvas.text_engine }
+	side, slot := 256, 0
+	for side < 4*int(ttf.GetFontHeight(font)) && slot < len(canvas.gpu.text_engines)-1 {
+		side *= 2
+		slot += 1
+	}
+	engine := &canvas.gpu.text_engines[slot]
+	if engine^ == nil {
+		props := sdl.CreateProperties()
+		if props == 0 { return nil }
+		defer sdl.DestroyProperties(props)
+		if !sdl.SetPointerProperty(props,ttf.PROP_GPU_TEXT_ENGINE_DEVICE,canvas.gpu.device) ||
+		   !sdl.SetNumberProperty(props,ttf.PROP_GPU_TEXT_ENGINE_ATLAS_TEXTURE_SIZE,i64(side)) { return nil }
+		engine^ = ttf.CreateGPUTextEngineWithProperties(props)
+	}
+	return engine^
+}
+
 text :: proc(canvas: ^Canvas, value: string, x, y, size: f32, color: Color,
 	width := f32(1e9), face := Typeface.UI) {
-	if !(width > 0) || color.a == 0 || canvas.text_engine == nil { return }
+	if !(width > 0) || color.a == 0 { return }
 	font := font_for(canvas, face, size)
 	if font == nil { return }
 	line := single_line(value)
@@ -203,7 +226,9 @@ text :: proc(canvas: ^Canvas, value: string, x, y, size: f32, color: Color,
 	fitted, storage := fit_text(font, line, pixels)
 	defer delete(storage)
 	if len(fitted) == 0 { return }
-	label := ttf.CreateText(canvas.text_engine, font, raw_data(fitted), len(fitted))
+	engine := paint_engine(canvas,font)
+	if engine == nil { return }
+	label := ttf.CreateText(engine, font, raw_data(fitted), len(fitted))
 	if label == nil { return }
 	if entry != nil { entry.label = label }
 	draw_canvas_text(canvas, label, x, y, color)
@@ -227,7 +252,8 @@ wrapped_text :: proc(canvas: ^Canvas, font: ^ttf.Font, value: string, bounds: Re
 	defer release_label(canvas, scratch.label)
 
 	if !entry.measured || (paint && entry.label == nil) {
-		engine := canvas.text_engine if paint else nil
+		engine := paint_engine(canvas,font) if paint else nil
+		if paint && engine == nil { return }
 		label := ttf.CreateText(engine, font, raw_data(value), len(value))
 		if label == nil { return }
 		w, h: c.int
@@ -251,7 +277,7 @@ measure_wrapped :: proc(canvas: ^Canvas, value: string, size, width: f32, face :
 
 draw_wrapped :: proc(canvas: ^Canvas, value: string, bounds: Rect, size: f32, color: Color,
 	face := Typeface.UI) {
-	if color.a == 0 || canvas.text_engine == nil { return }
+	if color.a == 0 { return }
 	wrapped_text(canvas, font_for(canvas, face, size), value, bounds, color, true)
 }
 
@@ -261,7 +287,7 @@ paragraph :: proc(canvas: ^Canvas, value: string, bounds: Rect, size, line_heigh
 	if !(line_height > 0) { return 0 }
 	scale := canvas_text_scale(canvas)
 	line_skip := c.int(clamp(math.round(line_height * scale), 1, 1e9))
-	drawing := paint && canvas.text_engine != nil && color.a != 0
+	drawing := paint && color.a != 0
 	_, lines := wrapped_text(canvas, font_for(canvas, face, size, line_skip), value, bounds, color, drawing)
 	return f32(lines) * f32(line_skip) / scale
 }
@@ -271,6 +297,7 @@ draw_canvas_text :: proc(canvas: ^Canvas, label: ^ttf.Text, x, y: f32, color: Co
 	if canvas.gpu.device != nil {
 		gpu_text(&canvas.gpu, label, x, y, color)
 	} else if ttf.SetTextColor(label, color.r, color.g, color.b, color.a) {
-		ttf.DrawRendererText(label, x, y)
+		scale := canvas_text_scale(canvas)
+		ttf.DrawRendererText(label, x*scale, y*scale)
 	}
 }

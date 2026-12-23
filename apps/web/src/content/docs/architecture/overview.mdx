@@ -40,10 +40,11 @@ Stable keys preserve focus and local state when siblings move.
 - **Interaction** decides which controls can receive pointer or keyboard input.
 - **Navigation** keeps focus history, drawer state, and modal isolation. A completed
   activation produces a `Control_Activated` event with the control ID.
+- **Sum tree** indexes variable-height rows for virtual lists.
 - **Text editing** owns UTF-8 buffers, selection boundaries and composition.
 
 The public `cnc_core` package exposes these types and procedures under their
-existing names. The four packages under `packages/domain` have no dependency
+existing names. The packages under `packages/domain` have no dependency
 on rendering, actors or the desktop host.
 
 ## Application and host

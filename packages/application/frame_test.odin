@@ -9,7 +9,7 @@ import theme "cnc:cnc_theme"
 test_context :: proc($M: typeid, arena: ^mem.Dynamic_Arena, canvas: ^Canvas,
 	offsets: ^map[core.ID]Scroll_State, edits: ^map[core.ID]^Field_State, viewport: core.Rect) -> (Build_Context(M), Frame(M)) {
 	allocator := mem.dynamic_arena_allocator(arena)
-	return {allocator, viewport, theme.LIGHT, {}}, {allocator = allocator, canvas = canvas, root_bounds = viewport,
+	return {allocator, viewport, theme.LIGHT, {}, nil}, {allocator = allocator, canvas = canvas, root_bounds = viewport,
 		nodes = make([dynamic]^View_Node(M), allocator), controls = make([dynamic]core.Control, allocator),
 		by_id = make(map[core.ID]^View_Node(M), allocator), scroll = offsets, edits = edits}
 }

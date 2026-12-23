@@ -31,6 +31,7 @@ Box :: struct {
 	padding: Insets,
 	gap: f32,
 	clip, scroll: bool,
+	aspect: f32,
 }
 
 // A negative width requests intrinsic width. A nonnegative width requests the
@@ -46,6 +47,9 @@ Layout_Node :: struct {
 	bounds, clip: Rect,
 	scroll_limit: f32,
 	preferred: Size,
+	// Set by the host only for immutable subtrees restored from a prior layout.
+	reuse_measure, reuse_place: bool,
+	inherited_clip: Rect,
 }
 
 layout :: proc(root: ^Layout_Node, viewport: Rect) {
@@ -97,6 +101,7 @@ resolve_size :: proc(sizing: Sizing, preferred, available: f32, stretch := false
 
 @(private)
 layout_width_hint :: proc(node: ^Layout_Node) {
+	if node.reuse_measure { return }
 	width: f32
 	if node.measure != nil && node.box.width.kind != .Fixed { width = node.measure(node.user, -1).w }
 	children_width: f32
@@ -117,6 +122,8 @@ layout_gap :: proc(node: ^Layout_Node) -> f32 {
 
 @(private)
 layout_width :: proc(node: ^Layout_Node, width: f32) {
+	if node.reuse_measure && node.bounds.w == max(0, width) { return }
+	node.reuse_measure, node.reuse_place = false, false
 	node.bounds.w = max(0, width)
 	p := node.box.padding
 	inner := max(0, width - p.left - p.right)
@@ -132,6 +139,7 @@ layout_width :: proc(node: ^Layout_Node, width: f32) {
 
 @(private)
 layout_height_hint :: proc(node: ^Layout_Node) {
+	if node.reuse_measure { return }
 	p := node.box.padding
 	height: f32
 	if node.measure != nil && node.box.height.kind != .Fixed {
@@ -145,6 +153,7 @@ layout_height_hint :: proc(node: ^Layout_Node) {
 	}
 	if node.box.flow == .Column { children_height += layout_gap(node) }
 	node.preferred.h = preferred_size(max(height, children_height) + p.top + p.bottom, node.box.height)
+	if node.box.aspect > 0 { node.preferred.h = preferred_size(node.bounds.w / node.box.aspect, node.box.height) }
 }
 
 @(private)
@@ -215,6 +224,9 @@ alignment_offset :: proc(alignment: Alignment, available, size: f32) -> f32 {
 
 @(private)
 layout_place :: proc(node: ^Layout_Node, bounds, inherited_clip: Rect) {
+	if node.reuse_place && node.bounds == bounds && node.inherited_clip == inherited_clip { return }
+	node.reuse_place = false
+	node.inherited_clip = inherited_clip
 	node.bounds = bounds
 	node.clip = intersect(bounds, inherited_clip)
 	clip := node.clip if node.box.clip || node.box.scroll else inherited_clip

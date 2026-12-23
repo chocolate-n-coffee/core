@@ -34,3 +34,9 @@ grouped :: controls.grouped
 tab_stop :: controls.tab_stop
 next_focus :: controls.next_focus
 next_tab :: controls.next_tab
+
+// A range of drawing work in the previous frame, owned by the canvas.
+Paint_Span :: struct {
+	frame, generation: u64,
+	first, end, batch: int,
+}

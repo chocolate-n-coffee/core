@@ -44,12 +44,27 @@ materialize_rows :: proc(frame: ^Frame($M), node: ^View_Node(M)) {
 	stride := w.item_height
 	start := clamp(int(math.floor((clip.y - rect.y + node.layout.offset) / stride)), 0, w.item_count)
 	end := clamp(int(math.ceil((clip.y + clip.h - rect.y + node.layout.offset) / stride)), start, w.item_count)
-	ctx := Build_Context(M){frame.allocator, clip, node.colors^, frame.clock}
+	ctx := Build_Context(M){frame.allocator, clip, node.colors^, frame.clock, nil}
+	if w.heights != nil {
+		ctx.scene = frame.rows
+		start = core.sum_seek(w.heights, f64(clip.y - rect.y + node.layout.offset))
+		end = w.item_count
+	}
 	for index in start..<end {
-		row := w.item(&ctx, index, w.item_data)
+		y := rect.y + f32(f64(index) * f64(stride) - f64(node.layout.offset))
+		row: Widget(M)
+		if w.heights != nil {
+			top := core.sum_prefix(w.heights,index)
+			y = rect.y + f32(top - f64(node.layout.offset))
+			if y >= clip.y + clip.h { break }
+			stride = f32(core.sum_prefix(w.heights,index+1) - top)
+			if stride <= 0 { continue }
+			id := node_id(node.id, 0, index, .Virtual_List)
+			row = retained(&ctx, id, {u64(node.id),u64(index),w.revision,w.heights.revision,transmute(u64)w.item},
+				Row_Source(M){&w,index}, build_row(M))
+		} else { row = w.item(&ctx, index, w.item_data) }
 		entry := build_node(frame, row, node.colors, node.zone, node.id, index + 1, node.interactive)
 		entry.parent = node
-		y := rect.y + f32(f64(index) * f64(stride) - f64(node.layout.offset))
 		core.layout_clipped(&entry.layout, {rect.x, y, rect.w, stride}, clip)
 	}
 }
@@ -148,7 +163,9 @@ calendar_adjacent :: proc(date: Date, delta: int) -> Date {
 
 date_picker :: proc(ctx: ^Build_Context($M), trigger: Widget(M), month, selection: Date,
 	choose, navigate: proc(Date) -> M, open: bool, on_dismiss: M) -> Widget(M) {
-	return popover(ctx, trigger, calendar(ctx, month, selection, choose, navigate), open, on_dismiss)
+	content := calendar(ctx, month, selection, choose, navigate)
+	content.box.width.minimum = 320
+	return popover(ctx, trigger, content, open, on_dismiss)
 }
 
 Swatch :: struct { name: string, color: theme.Color }
@@ -219,4 +236,25 @@ virtual_tree :: proc(ctx: ^Build_Context($M), rows: []Tree_Row(M), key: core.ID 
 		line.box.padding.left = min(ctx.viewport.w/2,f32(max(0,entry.depth))*16)
 		return line
 	},index,key)
+}
+
+// Heights and data must live through layout. Bump revision whenever the
+// builder's data changes. Stable explicit widget keys preserve field state.
+indexed_list :: proc(ctx: ^Build_Context($M), heights: ^core.Sum_Tree, revision: u64,
+	build: proc(^Build_Context(M), int, rawptr) -> Widget(M), data: rawptr = nil, key: core.ID = 0) -> Widget(M) {
+	count := len(heights.sums)
+	node := virtual_list(ctx, count, 1, build, data, key)
+	node.children[0].box.height = core.fixed(f32(core.sum_prefix(heights,count)))
+	node.heights, node.revision = heights, revision
+	return node
+}
+
+@(private)
+Row_Source :: struct($M:typeid) { list: ^Widget(M), index: int }
+
+@(private)
+build_row :: proc($M:typeid) -> proc(Row_Source(M), ^Build_Context(M)) -> Widget(M) {
+	return proc(source: Row_Source(M), c: ^Build_Context(M)) -> Widget(M) {
+		return source.list.item(c, source.index, source.list.item_data)
+	}
 }

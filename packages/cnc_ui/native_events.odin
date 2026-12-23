@@ -37,10 +37,10 @@ dispatch_surface_event :: proc(loop: ^Surface_Loop, event: ^sdl.Event) -> bool {
 	case .WINDOW_DISPLAY_SCALE_CHANGED, .WINDOW_PIXEL_SIZE_CHANGED:
 		set_surface_minimum(surface)
 		if surface.ime_area != nil { apply_surface_text_area(surface) }
-		request_redraw(surface)
+		if !snapshot_current(surface) { request_redraw(surface) }
 	case .WINDOW_EXPOSED, .WINDOW_RESIZED, .WINDOW_MAXIMIZED, .WINDOW_RESTORED, .WINDOW_SHOWN,
 	     .WINDOW_METAL_VIEW_RESIZED, .RENDER_TARGETS_RESET:
-		request_redraw(surface)
+		if !snapshot_current(surface) { request_redraw(surface) }
 	case .RENDER_DEVICE_RESET:
 		if !surface.app.gpu {
 			destroy_canvas(&surface.canvas)
@@ -224,6 +224,7 @@ surface_key :: proc(key: sdl.Keycode) -> core.Key {
 	case sdl.K_C: return .C
 	case sdl.K_V: return .V
 	case sdl.K_X: return .X
+	case sdl.K_Z: return .Z
 	case sdl.K_HOME: return .Home
 	case sdl.K_END: return .End
 	case sdl.K_PAGEUP: return .Page_Up

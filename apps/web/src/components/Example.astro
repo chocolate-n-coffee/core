@@ -1,0 +1,40 @@
+---
+import samples from '../gallery.json';
+import { Code, Tabs, TabItem } from '@astrojs/starlight/components';
+const part = Astro.props.part;
+const sample = samples.find(item => item.slug === Astro.props.slug)!;
+const notes: Record<string,string> = {
+  'native-select':'This control opens the macOS system popup from a UI thread effect. Use select_control for a dropdown drawn by CNC.',
+  'file-picker':'The desktop host opens an asynchronous system dialog. Copy returned paths before leaving the callback.',
+  'rich-text-editor':'Edit Markdown source beside a formatted preview of headings, lists, quotes and indented code.',
+  'code-editor':'The editor highlights visible lines using a small set of token rules.',
+  avatar:'The current implementation draws initials.',
+  direction:'RTL reverses row order and alignment. It does not implement bidirectional paragraph shaping.',
+  chart:'Use one signed series with .Bars, .Line or .Area. Provide a description for accessibility.',
+  'dock-panel':'The host manages one detachable panel through Application.panel.',
+  'input-otp':'One editable field accepts up to 32 ASCII digits and filters pasted text.',
+  'data-table':'Filtering uses a case-insensitive substring. Enable sort for lexicographic ordering. Page numbers start at zero.',
+  'hover-card':'Use an actionable trigger. For interactive content use a popover.',
+  'tab-bar':'Drag a tab onto another tab in the same group. The app handles the reorder message.',
+};
+---
+{part === 'preview' && <>
+{notes[sample.slug] && <p>{notes[sample.slug]}</p>}
+<Tabs syncKey="capture">
+  {['Light','Dark'].map(mode => (
+    <TabItem label={mode}>
+      <a class="capture" href={`/gallery/${sample.slug}-${mode.toLowerCase()}.png`} target="_blank" rel="noopener">
+        <img width={sample.width} height={sample.height} src={`/gallery/${sample.slug}-${mode.toLowerCase()}.png`} alt={sample.name+' · '+mode+' Workbench capture, open full size'}/>
+      </a>
+    </TabItem>
+  ))}
+</Tabs>
+<p>Open <a href="/guides/macos/#open-the-native-gallery">Workbench</a> to interact with this example.</p>
+</>}
+{part === 'source' && <>
+<Code code={sample.code} lang="odin" title="apps/workbench/examples.odin" wrap />
+<p>Local variables and messages come from <code>sample_view</code> in Workbench.</p>
+</>}
+{part === 'api' && 
+<Code code={sample.signature} lang="odin" title={sample.file} wrap />}
+<style>.capture{display:block;cursor:zoom-in}.capture img{width:100%;height:auto;border-radius:12px;border:1px solid var(--cnc-border)}</style>

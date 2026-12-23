@@ -100,3 +100,23 @@ install_tray :: proc(host: ^ui.Surface, title: cstring) -> ^sdl.Tray {
 	},host.window)
 	return tray
 }
+
+// Invoked on the main thread by an application effect. The menu runs modally.
+@(private)
+mac_select :: proc(host: ^ui.Surface, choices: []string, selected: int) -> int {
+	window := mac_window(host)
+	if window == nil { return -1 }
+	view := window->contentView()
+	point := window->mouseLocationOutsideOfEventStream()
+	button := NS.PopUpButton.alloc()->initWithFrame({point,{180,26}},false)
+	if button == nil { return -1 }
+	defer button->release()
+	for title in choices {
+		name := strings.clone_to_cstring(title,context.temp_allocator)
+		button->addItemWithTitle(NS.String.stringWithUTF8String(name))
+	}
+	button->selectItemAtIndex(NS.Integer(selected))
+	cell := cast(^NS.PopUpButtonCell)button->cell()
+	cell->performClickWithFrame({point,{180,26}},view)
+	return int(button->indexOfSelectedItem())
+}

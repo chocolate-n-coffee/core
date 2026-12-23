@@ -15,6 +15,7 @@ View_Node :: struct($M: typeid) {
 	interactive: bool,
 	edit: ^Field_State,
 	parent: ^View_Node(M),
+	cache: ^Node_Cache,
 }
 
 @(private)
@@ -28,6 +29,8 @@ Frame :: struct($M: typeid) {
 	edits: ^map[core.ID]^Field_State,
 	clock: Clock,
 	sequence: u64,
+	rows: ^Retained_Scene(M),
+	layout_reused, paint_reused: int,
 	scaffold: bool,
 	shell: core.Scaffold_Layout,
 	root_bounds: core.Rect,
@@ -50,9 +53,10 @@ build_frame :: proc(frame: ^Frame($M), ctx: ^Build_Context(M), widget: Widget(M)
 	frame.overlay_start = -1
 	frame.modal_layer = -1
 	frame.portals = make([dynamic]Portal(M), 0, 4, frame.allocator)
-	defer place_portals(frame)
+	defer place_portals(frame,scene.interaction)
 	tokens := new(theme.Theme, frame.allocator)
 	tokens^ = ctx.theme
+	if tokens.components == {} { tokens.components = theme.DEFAULT_COMPONENTS }
 	if widget.kind != .Scaffold {
 		add_region(frame, widget, tokens, ctx.viewport, .Content, 1)
 		return
@@ -129,9 +133,10 @@ node_id :: proc(scope, key: core.ID, index: int, kind: Kind) -> core.ID {
 
 @(private)
 build_node :: proc(frame: ^Frame($M), widget: Widget(M), inherited: ^theme.Theme, zone: core.Zone,
-	scope: core.ID, index: int, input: bool) -> ^View_Node(M) {
+	scope: core.ID, index: int, input: bool, cache: ^Node_Cache = nil, valid := false) -> ^View_Node(M) {
 	node := new(View_Node(M), frame.allocator)
 	node.widget, node.canvas, node.zone = widget, frame.canvas, zone
+	if !input { node.widget.disabled = true }
 	node.id = node_id(scope, widget.key, index, widget.kind)
 	node.colors, node.interactive = inherited, input
 	if override, custom := widget.theme_override.?; custom {
@@ -142,7 +147,7 @@ build_node :: proc(frame: ^Frame($M), widget: Widget(M), inherited: ^theme.Theme
 	node.layout.user = node
 	if widget.box.scroll {
 		entry := frame.scroll^[node.id]
-		node.layout.offset = entry.offset
+		node.layout.offset = f32(1e30) if widget.follow_end else entry.offset
 		frame.scroll^[node.id] = {entry.offset, frame.sequence}
 	}
 	if widget.kind == .Text_Field { node.edit = field_for(frame.edits, node.id, widget.label, widget.multiline, frame.sequence) }
@@ -153,12 +158,35 @@ build_node :: proc(frame: ^Frame($M), widget: Widget(M), inherited: ^theme.Theme
 	append(&frame.nodes, node)
 	source := widget.children
 	if widget.kind == .Overlay && len(source) == 2 {
-		if input { append(&frame.portals, Portal(M){anchor = node, content = source[1]}) }
+		if input && !widget.disabled { append(&frame.portals, Portal(M){anchor = node, content = source[1]}) }
 		source = source[:1]
+	}
+	cached: []Node_Cache
+	restore := valid
+	if cache != nil {
+		node.cache = cache
+		cached = cache.children
+		if valid {
+			node.layout.preferred = cache.preferred
+			node.layout.bounds, node.layout.clip = cache.bounds, cache.clip
+			node.layout.inherited_clip = cache.inherited_clip
+			node.layout.scroll_limit = cache.scroll_limit
+			node.layout.reuse_measure = true
+			node.layout.reuse_place = cache.offset == node.layout.offset
+		}
+	} else if tree := widget.retention; tree != nil && tree.sequence != frame.sequence && len(tree.children) == len(source) {
+		// The root may have been resized or styled by the caller. Only its
+		// immutable children can skip layout. Never share a cache twice per draw.
+		cached = tree.children
+		restore = tree.sequence != 0 && tree.theme == node.colors^ && tree.scale == frame.canvas.scale
+		tree.sequence, tree.theme, tree.scale = frame.sequence, node.colors^, frame.canvas.scale
 	}
 	children := make([]^core.Layout_Node, len(source), frame.allocator)
 	for child, i in source {
-		entry := build_node(frame, child, node.colors, zone, node.id, i, input && !widget.disabled)
+		child_cache: ^Node_Cache
+		if i < len(cached) { child_cache = &cached[i] }
+		entry := build_node(frame, child, node.colors, zone, node.id, i, input && !widget.disabled, child_cache, restore)
+		if !entry.layout.reuse_place { node.layout.reuse_place = false }
 		entry.parent = node
 		children[i] = &entry.layout
 	}
@@ -182,6 +210,12 @@ register_node :: proc(frame: ^Frame($M), node: ^View_Node(M)) {
 		node.layout.offset = clamp(node.layout.offset, 0, node.layout.scroll_limit)
 		frame.scroll^[node.id] = {node.layout.offset, frame.sequence}
 		frame.by_id[node.id] = node
+	}
+	if cache := node.cache; cache != nil {
+		if node.layout.reuse_place { frame.layout_reused += 1 }
+		cache.bounds, cache.clip = node.layout.bounds, node.layout.clip
+		cache.preferred, cache.inherited_clip = node.layout.preferred, node.layout.inherited_clip
+		cache.offset, cache.scroll_limit = node.layout.offset, node.layout.scroll_limit
 	}
 	if !node.interactive { return }
 	_, has_action := widget.on_press.?
@@ -232,7 +266,9 @@ measure_node :: proc($M: typeid) -> core.Measure_Box {
 		size := font_size(node)
 		label_w, line: f32
 		if width < 0 {
-			label_w = node.canvas->text_width(widget.label, size, widget.face)
+			if widget.kind != .Text_Field || !widget.multiline {
+				label_w = node.canvas->text_width(widget.label, size, widget.face)
+			}
 		} else if widget.kind == .Text && widget.wrap {
 			return node.canvas->measure_wrapped(widget.label, size, width, widget.face)
 		} else {
@@ -268,7 +304,20 @@ paint_frame :: proc(frame: ^Frame($M), viewport: core.Rect, tokens: theme.Theme,
 		}
 		if node.layout.clip.w <= 0 || node.layout.clip.h <= 0 { continue }
 		frame.canvas->set_clip(node.layout.clip)
-		paint_node(node, interaction)
+		if cache := node.cache; cache != nil && frame.canvas.begin_paint != nil && frame.canvas.end_paint != nil &&
+		   node.widget.paint == nil && node.widget.kind != .Text_Field && node.colors.painter == nil {
+			state := [3]bool{interaction.hovered == node.id, interaction.pressed == node.id, interaction.focused == node.id}
+			can_reuse := node.layout.reuse_place && state == cache.interaction
+			cache.interaction = state
+			if frame.canvas->begin_paint(&cache.span, can_reuse) {
+				frame.paint_reused += 1
+			} else {
+				paint_node(node, interaction)
+				frame.canvas->end_paint(&cache.span)
+			}
+		} else {
+			paint_node(node, interaction)
+		}
 		if node.layout.scroll_limit > 0 {
 			frame.canvas->set_clip(node.layout.clip)
 			paint_scrollbar(node)
@@ -331,6 +380,7 @@ paint_control_body :: proc(node: ^View_Node($M), look: theme.Appearance) {
 	if len(w.children) > 0 { return }
 	r, p, canvas := node.layout.bounds, node.colors.colors, node.canvas
 	size := font_size(node)
+	if w.kind == .Text_Field { paint_field(node, look.focus.a > 0); return }
 	line := canvas->line_height(size)
 	x := r.x + max(8, (r.w - canvas->text_width(w.label, size)) / 2)
 	label, ink := w.label, look.ink
@@ -350,9 +400,6 @@ paint_control_body :: proc(node: ^View_Node($M), look: theme.Appearance) {
 			fill(canvas, {mark.x + 4, mark.y + 4, 7, 7}, p.on_accent)
 		}
 		x = mark.x + width + 8
-	case .Text_Field:
-		paint_field(node, look.focus.a > 0)
-		return
 	}
 	canvas->text(label, x, r.y + (r.h - line) / 2, size, ink, r.x + r.w - x - 6)
 }

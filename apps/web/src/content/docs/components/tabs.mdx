@@ -3,10 +3,35 @@ title: Tabs
 description: Headless tab strip layout with proportional sizing, roving tabindex, arrow navigation, and disabled items.
 ---
 
+import Example from '../../../components/Example.astro';
 import ComponentPreview from '../../../components/ComponentPreview.astro';
 import TabsDemo from '../../../components/TabsDemo.astro';
 
+Use [app.tabs](#api) to select an item by message. Use
+[app.tab_bar](/components/tab-bar/) for reorder and detach actions.
+
+```odin
+return app.tabs(ctx, {
+    {label = "Scene", message = Message.Scene, selected = snapshot.scene},
+    {label = "Notes", message = Message.Notes, selected = !snapshot.scene},
+}, 200)
+```
+
 `core.tabs` lays out a horizontal group of `Tab_Item` controls sharing a `group` ID. Only the selected tab participates in the `Tab` stop order (`tab_stop`), while `Left`, `Right`, `Home`, and `End` move selection across enabled tabs.
+
+## Workbench preview
+
+<Example slug="tabs" part="preview" />
+
+## Odin example
+
+<Example slug="tabs" part="source" />
+
+## API
+
+<Example slug="tabs" part="api" />
+
+## Interactive demo
 
 <ComponentPreview title="Tabs — Roving Focus & Disabled Guard" badge="packages/domain/interaction/widget.odin">
   <TabsDemo slot="preview" />

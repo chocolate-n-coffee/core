@@ -15,6 +15,7 @@ Surface_App :: struct {
 	frame: proc(user: rawptr, canvas: ^Canvas, viewport: Rect),
 	input: proc(user: rawptr, event: core.Input) -> bool,
 	gpu: bool,
+	adaptive, animated: bool,
 	// Return true to handle the event and request a redraw. False allows
 	// a matching legacy input or the default action on Close_Requested.
 	native: proc(user: rawptr, host: ^Surface, event: Native_Event) -> bool,
@@ -32,7 +33,9 @@ Surface :: struct {
 	loop: ^Surface_Loop,
 	renderer: ^sdl.Renderer,
 	painting, dirty, closing: bool,
+	light: Light_Surface,
 	ime_area: Maybe(Rect),
+	drag_region: Rect,
 	ime_cursor: f32,
 	buttons: core.Mouse_Buttons,
 }
@@ -162,7 +165,7 @@ create_surface :: proc(loop: ^Surface_Loop, app: Surface_App) -> ^Surface {
 		loop = loop, dirty = true}
 	canvas_ok: bool
 	if app.gpu {
-		canvas_ok = init_gpu_canvas(&surface.canvas, window, app.secondary_font)
+		canvas_ok = init_surface_gpu(surface)
 	} else {
 		surface.renderer = sdl.CreateRenderer(window, nil)
 		if surface.renderer != nil {
@@ -192,6 +195,7 @@ destroy_surface_at :: proc(loop: ^Surface_Loop, index: int) {
 	unregister_surface_mailbox(loop.queue, surface.id)
 	discard_surface_timers(loop, surface.id)
 	if surface.app.stopping != nil { surface.app.stopping(surface.app.user, surface) }
+	destroy_light(surface)
 	destroy_canvas(&surface.canvas)
 	if surface.renderer != nil { sdl.DestroyRenderer(surface.renderer) }
 	sdl.DestroyWindow(surface.window)
@@ -237,7 +241,7 @@ surface_exposed :: proc "c" (user: rawptr, event: ^sdl.Event) -> bool {
 		if !loop.busy {
 			if surface := find_surface(loop, core.Window_ID(event.window.windowID)); surface != nil {
 				loop.busy = true
-				present_surface(surface)
+				if !snapshot_current(surface) { present_surface(surface) }
 				loop.busy = false
 			}
 		}
@@ -255,6 +259,7 @@ present_surface :: proc(surface: ^Surface) {
 
 	scale := surface_scale(surface)
 	if surface.app.gpu {
+		if present_light(surface, scale) { return }
 		if viewport, draw := begin_gpu_frame(&surface.canvas, scale).?; draw {
 			surface.app.frame(surface.app.user, &surface.canvas, viewport)
 			end_gpu_frame(&surface.canvas)
@@ -268,4 +273,19 @@ present_surface :: proc(surface: ^Surface) {
 	clear_clip(&surface.canvas)
 	surface.app.frame(surface.app.user, &surface.canvas, {0, 0, f32(w) / scale, f32(h) / scale})
 	sdl.RenderPresent(surface.renderer)
+}
+
+// Reserve only the non-interactive part of a custom titlebar, in logical units.
+// Update on resize. An empty region restores normal hit testing.
+set_drag_region :: proc(host: ^Surface, region: Rect) -> bool {
+	if host == nil || host.window == nil { return false }
+	if region.w <= 0 || region.h <= 0 { return sdl.SetWindowHitTest(host.window,nil,nil) }
+	host.drag_region = region
+	return sdl.SetWindowHitTest(host.window,proc "c" (_:^sdl.Window, point:^sdl.Point, data:rawptr) -> sdl.HitTestResult {
+		context = runtime.default_context()
+		current := cast(^Surface)data
+		scale := surface_window_to_logical(current)
+		if core.contains(current.drag_region,f32(point.x)*scale,f32(point.y)*scale) { return .DRAGGABLE }
+		return .NORMAL
+	},host)
 }

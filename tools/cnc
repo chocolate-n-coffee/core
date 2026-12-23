@@ -1,16 +1,7 @@
 #!/bin/sh
-# Convenience entry point for a local Odin release unpacked under build/toolchain.
 set -eu
 root=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
-if ! command -v odin >/dev/null 2>&1; then
-    for compiler in "$root"/build/toolchain/odin-macos-*/odin; do
-        if [ -x "$compiler" ]; then
-            export PATH="$(dirname "$compiler"):$PATH"
-            break
-        fi
-    done
-fi
 if [ ! -x "$root/build/cnc" ]; then
-    (cd "$root" && odin build apps/cli -out:build/cnc)
+    (cd "$root" && tools/with-odin odin build apps/cli -out:build/cnc)
 fi
-exec "$root/build/cnc" "$@"
+exec "$root/tools/with-odin" "$root/build/cnc" "$@"

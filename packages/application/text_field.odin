@@ -1,6 +1,7 @@
 package application
 
 import "core:strings"
+import "core:fmt"
 import "core:unicode/utf8"
 import core "cnc:cnc_core"
 import state "cnc:cnc_state"
@@ -9,6 +10,8 @@ import theme "cnc:cnc_theme"
 @(private)
 Field_State :: struct {
 	edit: core.Text_Edit,
+	lines: [dynamic]int,
+	history: core.Document,
 	frame: u64,
 	shift_x, shift_y: f32,
 }
@@ -25,6 +28,8 @@ field_for :: proc(fields: ^map[core.ID]^Field_State, id: core.ID, value: string,
 	}
 	if mode != field.edit.mode || value != core.text_edit_text(&field.edit) {
 		_ = core.text_edit_init(&field.edit, value, mode)
+		core.document_destroy(&field.history)
+		reindex(field,0)
 	}
 	field.frame = frame
 	return field
@@ -33,6 +38,8 @@ field_for :: proc(fields: ^map[core.ID]^Field_State, id: core.ID, value: string,
 @(private)
 release_field :: proc(fields: ^map[core.ID]^Field_State, id: core.ID) {
 	if field, exists := fields^[id]; exists {
+		core.document_destroy(&field.history)
+		delete(field.lines)
 		core.text_edit_destroy(&field.edit)
 		free(field)
 		delete_key(fields, id)
@@ -42,6 +49,8 @@ release_field :: proc(fields: ^map[core.ID]^Field_State, id: core.ID) {
 @(private)
 destroy_fields :: proc(fields: ^map[core.ID]^Field_State) {
 	for _, field in fields^ {
+		core.document_destroy(&field.history)
+		delete(field.lines)
 		core.text_edit_destroy(&field.edit)
 		free(field)
 	}
@@ -130,17 +139,45 @@ native_session :: proc(session: ^Session($M), event: core.Native_Event) -> bool 
 	if node == nil || node.edit == nil || node.widget.disabled { return false }
 	changed := false
 	edit := &node.edit.edit
+	if event.kind == .Key_Down && event.key == .Z && .Super in event.modifiers {
+		field := node.edit
+		pos: int
+		ok: bool
+		if .Shift in event.modifiers { pos,ok = core.document_redo(&field.history) }
+		else { pos,ok = core.document_undo(&field.history) }
+		if ok {
+			value := core.document_range(&field.history,0,field.history.length)
+			defer delete(value)
+			if core.text_edit_init(edit,value,edit.mode) != nil { core.document_destroy(&field.history); return true }
+			core.text_edit_set_selection(edit,pos,pos)
+			reindex(field,0)
+			if node.widget.on_text != nil { _ = state.send(ref,node.widget.on_text(core.text_edit_text(edit))) }
+		}
+		return true
+	}
+	old_len := len(core.text_edit_text(edit))
 	#partial switch event.kind {
 	case .Text_Editing:
 		_ = core.text_edit_set_composition(edit, event.text, int(event.start), int(event.length))
 		return true
 	case .Text_Input:
-		changed, _ = core.text_edit_insert(edit, event.text)
+		changed = insert_field(node, event.text)
 	case .Key_Down:
 		handled: bool
 		changed, handled = field_key(node, event, &session.services)
 		if !handled { return false }
 	case: return false
+	}
+	if changed {
+		value, sel := core.text_edit_text(edit), edit.replaced
+		history := &node.edit.history
+		if len(history.changes) == 0 { core.document_init(history,node.widget.label) }
+		end := sel.end + len(value) - old_len
+		if len(history.changes) >= 256 || history.length != old_len ||
+		   !core.document_replace(history,sel.start,sel.end,value[sel.start:end]) {
+			core.document_init(history,value)
+		}
+		reindex(node.edit,sel.start)
 	}
 	if changed && node.widget.on_text != nil { _ = state.send(ref, node.widget.on_text(core.text_edit_text(edit))) }
 	return true
@@ -159,6 +196,19 @@ slider_at :: proc(ref: state.Ref($M), node: ^View_Node(M), position: f32) -> boo
 }
 
 @(private)
+insert_field :: proc(node: ^View_Node($M), input: string) -> bool {
+	value := input
+	edit := &node.edit.edit
+	if limit := node.widget.digit_limit; limit > 0 {
+		sel := core.text_edit_selection(edit)
+		value = otp_digits(value, limit-len(core.text_edit_text(edit))+sel.end-sel.start)
+		if value == "" { core.text_edit_clear_composition(edit); return false }
+	}
+	changed, _ := core.text_edit_insert(edit, value)
+	return changed
+}
+
+@(private)
 field_key :: proc(node: ^View_Node($M), event: core.Native_Event, services: ^Services) -> (changed, handled: bool) {
 	edit := &node.edit.edit
 	shift := .Shift in event.modifiers
@@ -173,7 +223,7 @@ field_key :: proc(node: ^View_Node($M), event: core.Native_Event, services: ^Ser
 		case .V:
 			if value, ok := services->read_clipboard(); ok {
 				defer delete(value)
-				changed, _ = core.text_edit_insert(edit, value)
+				changed = insert_field(node, value)
 			}
 		case: return false, false
 		}
@@ -204,6 +254,11 @@ field_key :: proc(node: ^View_Node($M), event: core.Native_Event, services: ^Ser
 }
 
 @(private)
+gutter :: proc(node: ^View_Node($M)) -> f32 {
+	return min(48,node.layout.bounds.w/3) if node.widget.code else 0
+}
+
+@(private)
 field_caret :: proc(node: ^View_Node($M)) -> core.Rect {
 	r, field := node.layout.bounds, node.edit
 	value := core.text_edit_text(&field.edit)
@@ -211,7 +266,8 @@ field_caret :: proc(node: ^View_Node($M)) -> core.Rect {
 	position := field.edit.cursor
 	if composition.text != "" { position = core.text_edit_selection(&field.edit).start }
 	before := value[:position]
-	begin := strings.last_index_byte(before, '\n') + 1
+	line := line_at(field, position)
+	begin := field.lines[line] if len(field.lines)>0 else 0
 	size := font_size(node)
 	w := node.canvas->text_width(before[begin:], size)
 	if composition.text != "" {
@@ -219,10 +275,10 @@ field_caret :: proc(node: ^View_Node($M)) -> core.Rect {
 		w += node.canvas->text_width(composition.text[:selection.end], size)
 	}
 	h := node.canvas->line_height(size)
-	y := f32(strings.count(before, "\n")) * h
-	field.shift_x = clamp(field.shift_x, max(0, w - max(0, r.w - 18)), w)
+	y := f32(line) * h
+	field.shift_x = clamp(field.shift_x, max(0, w - max(0, r.w - 18 - gutter(node))), w)
 	field.shift_y = clamp(field.shift_y, max(0, y + h - max(h, r.h - 12)), y)
-	return {r.x + 8 + w - field.shift_x, r.y + 6 + y - field.shift_y, 1, h}
+	return {r.x + gutter(node) + 8 + w - field.shift_x, r.y + 6 + y - field.shift_y, 1, h}
 }
 
 @(private)
@@ -231,15 +287,11 @@ field_offset :: proc(node: ^View_Node($M), x, y: f32) -> int {
 	value := core.text_edit_text(&field.edit)
 	size := font_size(node)
 	line := int(max(0, (y - r.y - 6 + field.shift_y) / max(1, node.canvas->line_height(size))))
-	start := 0
-	for _ in 0..<line {
-		next := strings.index_byte(value[start:], '\n')
-		if next == -1 { return len(value) }
-		start += next + 1
-	}
+	if line >= max(1,len(field.lines)) { return len(value) }
+	start := field.lines[line] if len(field.lines)>0 else 0
 	end := strings.index_byte(value[start:], '\n')
 	line_text := value[start:] if end < 0 else value[start:start + end]
-	goal := x - r.x - 8 + field.shift_x
+	goal := x - r.x - gutter(node) - 8 + field.shift_x
 	previous: f32
 	iterator := utf8.decode_grapheme_iterator_make(line_text)
 	for _, cluster in utf8.decode_grapheme_iterate(&iterator) {
@@ -262,12 +314,16 @@ paint_field :: proc(node: ^View_Node($M), focused: bool) {
 	}
 	h := canvas->line_height(size)
 	caret := field_caret(node)
-	x, y := r.x + 8 - field.shift_x, r.y + 6 - field.shift_y
+	x, y := r.x + gutter(node) + 8 - field.shift_x, r.y + 6 - field.shift_y
 	selection := core.text_edit_selection(&field.edit)
 	composition := core.text_edit_composition(&field.edit)
-	canvas->set_clip(core.intersect(node.layout.clip, {r.x + 7, r.y + 4, max(0, r.w - 14), max(0, r.h - 8)}))
-	start := 0
+	canvas->set_clip(core.intersect(node.layout.clip, {r.x + gutter(node) + 7, r.y + 4, max(0, r.w - 14 - gutter(node)), max(0, r.h - 8)}))
+	visible := clamp(int((node.layout.clip.y-y)/max(1,h)),0,max(0,len(field.lines)-1))
+	start := field.lines[visible] if len(field.lines)>0 else 0
+	y += f32(visible)*h
+	value = value[start:]
 	for line in strings.split_iterator(&value, "\n") {
+		if y >= node.layout.clip.y + node.layout.clip.h { break }
 		end := start + len(line)
 		first, last := clamp(selection.start - start, 0, len(line)), clamp(selection.end - start, 0, len(line))
 		if focused && first != last {
@@ -283,10 +339,42 @@ paint_field :: proc(node: ^View_Node($M), focused: bool) {
 			canvas->text(line[last:], x + before + width, y, size, p.ink)
 			fill(canvas, {x + before, y + h - 1, width, 1}, p.focus)
 		} else {
-			canvas->text(line, x, y, size, p.ink)
+			if node.widget.code { paint_code_line(canvas,line,x,y,size,p) }
+			else { canvas->text(line, x, y, size, p.ink) }
 		}
 		y += h
 		start = end + 1
 	}
 	if focused { fill(canvas, caret, p.focus) }
+	if node.widget.code {
+		canvas->set_clip(core.intersect(node.layout.clip,{r.x+2,r.y+3,gutter(node),max(0,r.h-6)}))
+		fill(canvas,{r.x+2,r.y+3,gutter(node),max(0,r.h-6)},p.sidebar)
+		for i in visible..<len(field.lines) {
+			top := r.y+6+f32(i)*h-field.shift_y
+			if top >= r.y+r.h { break }
+			number: [32]byte
+			canvas->text(fmt.bprintf(number[:],"%d",i+1),r.x+6,top,size,p.muted,gutter(node)-4)
+		}
+	}
+}
+
+@(private)
+line_at :: proc(field: ^Field_State, position: int) -> int {
+	low, high := 0, len(field.lines)
+	for low+1 < high {
+		mid := (low+high)/2
+		if field.lines[mid] > position { high = mid } else { low = mid }
+	}
+	return low
+}
+
+@(private)
+reindex :: proc(field: ^Field_State, start: int) {
+	if field.edit.mode != .Multi_Line { clear(&field.lines); return }
+	value := core.text_edit_text(&field.edit)
+	if len(field.lines)==0 { append(&field.lines,0) }
+	resize(&field.lines,line_at(field,start)+1)
+	for i := start; i < len(value); i += 1 {
+		if value[i]=='\n' { append(&field.lines,i+1) }
+	}
 }

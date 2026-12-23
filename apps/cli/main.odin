@@ -13,12 +13,25 @@ Template_File :: struct {
 directories := [?]string{
 	".moon", "apps", "apps/app", "apps/app/workspace", "build", "packages",
 	"packages/domain", "packages/domain/layout", "packages/domain/interaction",
-	"packages/domain/navigation", "packages/domain/text_editing", "packages/application",
+	"packages/domain/sum_tree", "packages/domain/navigation", "packages/domain/text_editing", "packages/application",
 	"packages/cnc_app", "packages/cnc_core", "packages/cnc_state", "packages/cnc_theme",
 	"packages/cnc_ui", "packages/cnc_ui/assets",
 }
 
 files := [?]Template_File{
+	{"packages/application/editors.odin", #load("../../packages/application/editors.odin")},
+	{"packages/application/messages.odin", #load("../../packages/application/messages.odin")},
+	{"packages/application/visuals.odin", #load("../../packages/application/visuals.odin")},
+	{"packages/application/panels.odin", #load("../../packages/application/panels.odin")},
+	{"packages/application/primitives.odin", #load("../../packages/application/primitives.odin")},
+	{"packages/cnc_app/http.odin", #load("../../packages/cnc_app/http.odin")},
+	{"packages/cnc_ui/light.odin", #load("../../packages/cnc_ui/light.odin")},
+	{"packages/cnc_ui/light_darwin.odin", #load("../../packages/cnc_ui/light_darwin.odin")},
+	{"packages/cnc_app/live.odin", #load("../../packages/cnc_app/live.odin")},
+	{"packages/cnc_app/scheduler.odin", #load("../../packages/cnc_app/scheduler.odin")},
+	{"packages/cnc_app/services_darwin.odin", #load("../../packages/cnc_app/services_darwin.odin")},
+	{"packages/domain/text_editing/document.odin", #load("../../packages/domain/text_editing/document.odin")},
+	{"packages/domain/sum_tree/tree.odin", #load("../../packages/domain/sum_tree/tree.odin")},
 	{"packages/cnc_app/mac_darwin.odin", #load("../../packages/cnc_app/mac_darwin.odin")},
 	{"packages/cnc_app/preview.odin", #load("../../packages/cnc_app/preview.odin")},
 	{"packages/application/desktop.odin", #load("../../packages/application/desktop.odin")},
@@ -35,6 +48,7 @@ files := [?]Template_File{
 	{"packages/application/frame.odin", #load("../../packages/application/frame.odin")},
 	{"packages/application/overlay.odin", #load("../../packages/application/overlay.odin")},
 	{"packages/application/ports.odin", #load("../../packages/application/ports.odin")},
+	{"packages/application/retained.odin", #load("../../packages/application/retained.odin")},
 	{"packages/application/session.odin", #load("../../packages/application/session.odin")},
 	{"packages/application/text_field.odin", #load("../../packages/application/text_field.odin")},
 	{"packages/application/widget.odin", #load("../../packages/application/widget.odin")},
@@ -79,8 +93,8 @@ files := [?]Template_File{
 	{"README.md", #load("templates/README.md")},
 }
 
-VERSION :: "0.7.0"
-USAGE :: "Usage: cnc create [project-name] | doctor | build | dev | test | inspect | screenshot | bench | mcp | bundle [--app NAME]"
+VERSION :: "0.0.22"
+USAGE :: "Usage: cnc create [project-name] | doctor | build | dev [--native] | live | profile | click | type | record | replay | test | inspect | screenshot | bench | mcp | release | bundle [--app NAME]"
 
 main :: proc() {
 	os.exit(run(os.args[1:]))

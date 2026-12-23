@@ -99,6 +99,31 @@ def bundle(name):
                 previous.rename(dest)
             raise
     print(dest)
+    return dest
+
+
+def release(name):
+    import hashlib
+    import platform
+    root = bundle(name)
+    exe = root / "Contents/MacOS" / name
+    if b"--cnc-live" in exe.read_bytes() or b"--preview" in exe.read_bytes():
+        raise ValueError("Development controls found in release")
+    for item in [exe, *(root / "Contents/Frameworks").iterdir()]:
+        for dep in sp.check_output(["otool","-L",item],text=True).splitlines()[1:]:
+            path = dep.strip().split(" (compatibility")[0]
+            if not path.startswith(("/usr/lib/","/System/Library/","@loader_path/","@executable_path/")):
+                raise ValueError("Unresolved dependency " + path)
+    archive = BUILD / f"{name}-{VERSION}-macOS-{platform.machine()}.zip"
+    with tempfile.TemporaryDirectory(dir=BUILD) as folder:
+        candidate = Path(folder) / archive.name
+        run("ditto","-c","-k","--keepParent",root,candidate)
+        run("ditto","-x","-k",candidate,folder)
+        run("codesign","--verify","--deep","--strict",Path(folder)/root.name)
+        digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
+        candidate.replace(archive)
+    archive.with_suffix(".zip.sha256").write_text(f"{digest}  {archive.name}\n")
+    print(archive)
 
 
 def preview(binary, steps):
@@ -108,7 +133,7 @@ def preview(binary, steps):
     return json.loads(result.stdout)
 
 
-def mcp(binary):
+def mcp(binary, live_name=None):
     tool = dict(name="preview", description="Replay CNC steps from initial state. Use click=LABEL, type=TEXT, advance=MS, end, escape or screenshot.",
                 inputSchema={"type": "object", "properties": {"steps": {"type": "array", "items": {"type": "string"}}},
                              "additionalProperties": False})
@@ -129,12 +154,15 @@ def mcp(binary):
             elif method == "ping":
                 result = {}
             elif method == "tools/list":
-                result = dict(tools=[tool])
-            elif method == "tools/call" and params.get("name") == "preview":
+                tools = [tool]
+                if live_name:
+                    tools.append(dict(tool, name="live", description="Inspect or operate the running development app. Steps can trigger real effects."))
+                result = dict(tools=tools)
+            elif method == "tools/call" and params.get("name") in (["preview", "live"] if live_name else ["preview"]):
                 steps = params.get("arguments", {}).get("steps", [])
                 if not isinstance(steps, list):
                     raise ValueError("Expected steps array")
-                report = preview(binary, steps)
+                report = live_steps(live_name, steps) if params["name"] == "live" else preview(binary, steps)
                 result = dict(content=[dict(type="text", text=json.dumps(report))])
             else:
                 raise ValueError("Unknown method or tool")
@@ -169,9 +197,43 @@ def stop_child(process):
             process.wait()
 
 
-def dev(name):
-    process = None
-    last = None
+def live_steps(name, steps):
+    import fcntl
+    import secrets
+    if len(steps) > 100 or any(not isinstance(s, str) or len(s.encode()) > 4096 for s in steps):
+        raise ValueError("Invalid live steps")
+    folder = BUILD / ("live-" + name)
+    if not folder.is_dir() or folder.is_symlink() or folder.stat().st_uid != os.getuid() or folder.stat().st_mode & 0o077:
+        raise ValueError("Start cnc dev --native in this project first")
+    with (folder / "lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        for step in steps or ["inspect"]:
+            request = {"id": secrets.randbits(52) + 1, "step": step}
+            temp = folder / "request.tmp"
+            temp.write_text(json.dumps(request))
+            temp.replace(folder / "request")
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                try:
+                    result = json.loads((folder / "reply").read_text())
+                    if result["id"] == request["id"]:
+                        if result["error"]:
+                            raise ValueError(result["error"])
+                        break
+                except FileNotFoundError:
+                    pass
+                time.sleep(.015)
+            else:
+                (folder / "request").unlink(missing_ok=True)
+                raise ValueError("No live response. Check the development window")
+    return result
+
+
+def dev(name, native):
+    process = last = None
+    folder = BUILD / ("live-" + name)
+    if native:
+        folder.mkdir(mode=0o700)
     try:
         while True:
             files = [f for d in (Path("apps") / name, Path("packages")) for f in d.rglob("*") if f.is_file()]
@@ -182,16 +244,51 @@ def dev(name):
                     binary = compile_app(name, True)
                 except sp.CalledProcessError:
                     continue
+                if native and process and process.poll() is None:
+                    try:
+                        live_steps(name, ["checkpoint"])
+                    except (ValueError, OSError) as exc:
+                        print(exc, file=sys.stderr)
                 stop_child(process)
-                process = sp.Popen([binary])
+                args = ["--cnc-live", folder.resolve()] if native else []
+                process = sp.Popen([binary, *args])
             time.sleep(.4)
     finally:
         stop_child(process)
+        if native:
+            shutil.rmtree(folder)
+
+
+def operate(name, opts):
+    steps = opts.steps
+    if opts.command in ("click","type"):
+        if len(steps) != 1:
+            raise ValueError("Expected one label or text argument")
+        steps = [opts.command + "=" + steps[0]]
+    if opts.command in ("record","replay"):
+        if not steps:
+            raise ValueError("Expected a recording file")
+        path = Path(steps[0])
+        if opts.command == "replay":
+            steps = json.loads(path.read_text())
+            if not isinstance(steps,list):
+                raise ValueError("Expected a JSON array")
+        else:
+            steps = steps[1:]
+    if opts.command == "record":
+        with open(path, "x", opener=lambda p, f: os.open(p, f, 0o600)) as f:
+            result = live_steps(name, steps)
+            json.dump(steps, f)
+    else:
+        result = live_steps(name, steps)
+    if opts.command == "profile":
+        result.pop("nodes")
+    print(json.dumps(result, indent=2))
 
 
 def main():
     parser = argparse.ArgumentParser(prog="cnc")
-    parser.add_argument("command", choices="doctor build dev test inspect screenshot mcp bundle bench".split())
+    parser.add_argument("command", choices="doctor build dev test inspect screenshot mcp bundle release bench live profile record replay click type".split())
     parser.add_argument("steps", nargs="*")
     parser.add_argument("--app", default="app" if Path("apps/app").exists() else "workbench")
     parser.add_argument("--native", action="store_true")
@@ -217,16 +314,20 @@ def main():
     BUILD.mkdir(exist_ok=True)
     if command == "test":
         return test(opts.native)
+    if command == "release":
+        return release(name)
     if command == "bundle":
         return bundle(name)
     if command == "dev":
-        return dev(name)
+        return dev(name, opts.native)
+    if command in ("live","profile","record","replay","click","type") or (command=="inspect" and opts.native):
+        return operate(name, opts)
     if command == "build":
         print(compile_app(name))
         return
     binary = compile_app(name, True)
     if command == "mcp":
-        return mcp(binary)
+        return mcp(binary, name if opts.native else None)
     if command == "bench":
         reports = [preview(binary, opts.steps + ["advance=0"])["profile"] for _ in range(21)]
         print(json.dumps({key: statistics.median(r[key] for r in reports) for key in reports[0]}))

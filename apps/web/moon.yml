@@ -1,28 +1,39 @@
 $schema: "https://moonrepo.dev/schemas/project.json"
 language: typescript
 stack: frontend
-type: application
+layer: application
 
 tasks:
   dev:
-    command: npm run dev
-    local: true
+    command: bun run dev
+    options:
+      cache: false
+      persistent: true
+      runInCI: false
   build:
-    command: npm run build
+    command: bun run build
     inputs:
+      - scripts/**/*
       - src/**/*
       - public/**/*
       - astro.config.mjs
       - package.json
+      - bun.lock
       - tsconfig.json
     outputs:
       - dist
   preview:
-    command: npm run preview
-    local: true
+    command: bun run preview
+    options:
+      cache: false
+      persistent: true
+      runInCI: false
   check:
-    command: npx astro check
+    command: bun run check
     inputs:
+      - scripts/**/*
       - src/**/*
       - astro.config.mjs
+      - package.json
+      - bun.lock
       - tsconfig.json

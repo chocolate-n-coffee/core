@@ -64,13 +64,13 @@ progress :: proc(ctx: ^Build_Context($M), value: f32) -> Widget(M) {
 // on_change and update receive a borrowed UTF-8 string. Copy it into app-owned
 // storage if it will be kept in the application snapshot or an async command.
 text_field :: proc(ctx: ^Build_Context($M), value: string, on_change: proc(string) -> M,
-	placeholder := "", key: core.ID = 0, disabled := false, multiline := false) -> Widget(M) {
-	return {kind = .Text_Field, label = strings.clone(value, ctx.allocator),
+	placeholder := "", key: core.ID = 0, disabled := false, multiline := false, loc := #caller_location) -> Widget(M) {
+	return {kind = .Text_Field, source = origin(ctx,loc), label = strings.clone(value, ctx.allocator),
 		placeholder = strings.clone(placeholder, ctx.allocator), on_text = on_change,
 		key = key, multiline = multiline, disabled = disabled, box = {width = core.grow()}}
 }
 
 textarea :: proc(ctx: ^Build_Context($M), value: string, on_change: proc(string) -> M,
-	placeholder := "", key: core.ID = 0, disabled := false) -> Widget(M) {
-	return text_field(ctx, value, on_change, placeholder, key, disabled, multiline = true)
+	placeholder := "", key: core.ID = 0, disabled := false, loc := #caller_location) -> Widget(M) {
+	return text_field(ctx, value, on_change, placeholder, key, disabled, multiline = true, loc = loc)
 }

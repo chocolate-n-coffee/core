@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/../.."
+if ! command -v odin >/dev/null 2>&1; then
+    for compiler in "$PWD"/build/toolchain/odin-macos-*/odin; do
+        if [ -x "$compiler" ]; then
+            export PATH="$(dirname "$compiler"):$PATH"
+            break
+        fi
+    done
+fi
+mkdir -p build
+odin build examples/inkwell/desktop -collection:cnc=packages -out:build/inkwell
+exec build/inkwell "$@"

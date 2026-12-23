@@ -1,6 +1,8 @@
 package application
 
 import "core:mem"
+import "core:fmt"
+import "base:runtime"
 import "core:strings"
 import core "cnc:cnc_core"
 import theme "cnc:cnc_theme"
@@ -10,6 +12,7 @@ Build_Context :: struct($Message: typeid) {
 	viewport: core.Rect,
 	theme: theme.Theme,
 	clock: Clock,
+	scene: ^Retained_Scene(Message),
 }
 
 Kind :: enum {
@@ -35,17 +38,23 @@ Widget :: struct($M: typeid) {
 	on_value: proc(f32) -> M,
 	on_text: proc(string) -> M,
 	placeholder: string,
+	digit_limit, drag_index: int,
+	follow_end, code: bool,
+	on_reorder: proc(int,int) -> M,
 	hint: string,
 	placement: Placement,
 	modal: bool,
 	on_dismiss: Maybe(M),
 	on_context: Maybe(M),
 	item_count: int,
+	heights: ^core.Sum_Tree,
+	revision: u64,
 	item_height: f32,
 	item: proc(^Build_Context(M), int, rawptr) -> Widget(M),
 	item_data: rawptr,
 	paint: Paint,
 	source: string,
+	retention: ^Subtree_Cache,
 }
 
 @(private)
@@ -103,16 +112,24 @@ theme_scope :: proc(child: Widget($M), tokens: theme.Theme) -> Widget(M) {
 
 theme_of :: proc(ctx: ^Build_Context($M)) -> theme.Theme { return ctx.theme }
 
+@(private)
+origin :: proc(ctx: ^Build_Context($M), loc: runtime.Source_Code_Location) -> string {
+	when #config(CNC_DEV,false) {
+		return fmt.aprintf("%s:%d",loc.file_path,loc.line,allocator=ctx.allocator)
+	}
+	return ""
+}
+
 text :: proc(ctx: ^Build_Context($M), value: string, size: f32 = 0, wrap := false,
-	face := core.Typeface.UI, color: Maybe(theme.Color) = nil) -> Widget(M) {
-	return {kind = .Text, label = strings.clone(value, ctx.allocator), font_size = size,
+	face := core.Typeface.UI, color: Maybe(theme.Color) = nil, loc := #caller_location) -> Widget(M) {
+	return {kind = .Text, source = origin(ctx,loc), label = strings.clone(value, ctx.allocator), font_size = size,
 		wrap = wrap, face = face, foreground = color}
 }
 
 button :: proc(ctx: ^Build_Context($M), label: string, on_press: M, key: core.ID = 0,
 	variant: theme.Variant = .Default, selected := false, disabled := false,
-	close_drawer := false, children: []Widget(M) = nil) -> Widget(M) {
-	return {kind = .Button, label = strings.clone(label, ctx.allocator), children = children_in(ctx, children),
+	close_drawer := false, children: []Widget(M) = nil, loc := #caller_location) -> Widget(M) {
+	return {kind = .Button, source = origin(ctx,loc), label = strings.clone(label, ctx.allocator), children = children_in(ctx, children),
 		key = key, variant = variant, selected = selected, disabled = disabled,
 		on_press = on_press, close_drawer = close_drawer, box = {align = .Stretch, justify = .Center}}
 }

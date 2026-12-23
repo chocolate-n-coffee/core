@@ -9,9 +9,10 @@ import "core:time"
 import core "cnc:cnc_core"
 import theme "cnc:cnc_theme"
 
-Action :: enum { Toggle, Commands, Close, Select, Resize, Query, Reset, Detach, Dock }
-Message :: struct { action: Action, row: int, ratio: f32, query: string }
+Action :: enum { Toggle, Commands, Close, Select, Resize, Query, Reset, Detach, Dock, Gallery }
+Message :: struct { demo: Demo, date: app.Date, color: theme.Color, action: Action, row: int, ratio: f32, query: string }
 Snapshot :: struct {
+	gallery: Gallery,
 	row: int,
 	ratio: f32,
 	inspector, palette, detached: bool,
@@ -30,6 +31,7 @@ commands := [?]app.Command(Message){
 update :: proc(s: Snapshot, m: Message) -> (Snapshot, Maybe(int)) {
 	next := s
 	switch m.action {
+	case .Gallery: return gallery_update(s,m)
 	case .Toggle:
 		next.inspector = !s.inspector
 		next.detached = false
@@ -71,6 +73,11 @@ chart :: proc(canvas: ^app.Canvas, r: core.Rect, tokens: ^theme.Theme, data: raw
 }
 
 inspector :: proc(s: Snapshot,ctx: ^Context) -> Widget {
+	if s.gallery.active && s.detached {
+		title := "Inspector"
+		if samples[s.gallery.index].name == "Tab Bar" { title = "Team" if s.gallery.choice==1 else "Personal" }
+		return app.dock_panel(ctx,title,app.text(ctx,"Shared with your team"),true,Message{action=.Dock})
+	}
 	data := new(Chart,ctx.allocator)
 	data^ = {s.row, 1 if s.detached else app.transition(ctx.clock,0,400,0,1)}
 	panel := app.card(ctx,{
@@ -87,12 +94,14 @@ inspector :: proc(s: Snapshot,ctx: ^Context) -> Widget {
 }
 
 view :: proc(s: Snapshot, ctx: ^Context) -> Widget {
+	if s.gallery.active { return gallery_view(s,ctx) }
 	selected := new(int,ctx.allocator)
 	selected^ = s.row
 	query := s.query
 	head := app.row(ctx,{
 		app.expanded(app.text(ctx,"Records",size = 24)),
 		app.badge(ctx,"1,000,000 rows"),
+		app.button(ctx,"Components",demo(.Show)),
 		app.button(ctx,"Toggle inspector",{action = .Toggle}),
 		app.search_commands(ctx, app.button(ctx,"Commands",{action = .Commands},variant = .Primary),
 			commands[:2], string(query[:s.length]), proc(q: string) -> Message { return {action = .Query, query = q} },
@@ -111,13 +120,20 @@ workbench :: proc() -> app.Application(Snapshot,Message,int) {
 		title = "CNC Workbench", window_name = "CNCWorkbench", transparent_titlebar = true, accessibility = true,
 		view_menu = true, tray = true,
 		panel = {title = "Inspector", view = inspector, detached = proc(s: Snapshot) -> bool { return s.detached }, dock = {action = .Dock}},
-		animate = proc(_: Snapshot, clock: app.Clock) -> bool { return clock.now_ms < 400 },
+		effect = gallery_effect,
+		animate = proc(s: Snapshot, clock: app.Clock) -> bool {
+			if s.gallery.active { return samples[s.gallery.index].name=="Spinner" }
+			return clock.now_ms < 400
+		},
+		reload_valid = proc(s: Snapshot) -> bool { return s.gallery.index>=0 && s.gallery.index<len(samples) && s.gallery.used>=0 && s.gallery.used<=len(s.gallery.input) && s.gallery.length>=0 && s.gallery.length<=len(s.gallery.search) && s.gallery.choice>=0 && s.gallery.choice<=1 && s.length>=0 && s.length<=len(s.query) && s.ratio>=0.35 && s.ratio<=0.8 },
 		initial = {ratio = 0.67, inspector = true}, commands = commands[:], update = update, view = view,
 	}
 }
 
 main :: proc() {
 	spec := workbench()
+	gallery_host: Gallery_Host
+	spec.user = &gallery_host
 	frames: int
 	smoke := len(os.args) == 2 && os.args[1] == "--smoke"
 	if smoke {

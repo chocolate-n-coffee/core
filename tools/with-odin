@@ -1,0 +1,17 @@
+#!/bin/sh
+# Use the system compiler first, then a local release unpacked in this repo.
+set -eu
+if ! command -v odin >/dev/null 2>&1; then
+    root=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
+    for compiler in "$root"/build/toolchain/odin-macos-*/odin; do
+        if [ -x "$compiler" ]; then
+            export PATH="$(dirname "$compiler"):$PATH"
+            break
+        fi
+    done
+fi
+if [ "$1" = odin ] && ! command -v odin >/dev/null 2>&1; then
+    echo 'Install Odin on PATH or unpack the macOS release under build/toolchain/odin-macos-*/.' >&2
+    exit 127
+fi
+exec "$@"

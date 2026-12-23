@@ -3,10 +3,33 @@ title: Button
 description: Headless button geometry, pointer press/release activation, keyboard focus, and disabled guards.
 ---
 
+import Example from '../../../components/Example.astro';
 import ComponentPreview from '../../../components/ComponentPreview.astro';
 import ButtonDemo from '../../../components/ButtonDemo.astro';
 
-`core.button` emits a headless `Control` with `role = .Button`. Hit testing, press/release capture, keyboard `Enter`/`Space` activation, and `disabled` guards live entirely in `cnc_core`; `cnc_style` paints the final `Visual_State`.
+Use `app.button` to send a typed message when the user activates a control.
+Choose a visual variant and bind the disabled state to the current snapshot.
+
+```odin
+return app.button(ctx, "Save", Message.Save, variant = .Primary, disabled = snapshot.saving)
+```
+
+See the [native Button preview and API](#api). The interactive
+example below demonstrates low-level hit testing and theme states.
+
+## Workbench preview
+
+<Example slug="button" part="preview" />
+
+## Odin example
+
+<Example slug="button" part="source" />
+
+## API
+
+<Example slug="button" part="api" />
+
+## Interactive demo
 
 <ComponentPreview title="Button — Headless State & Style Contrast" badge="packages/domain/interaction/widget.odin">
   <ButtonDemo slot="preview" />

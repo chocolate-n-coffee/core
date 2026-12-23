@@ -1,18 +1,21 @@
-# CNC 0.7.0 · macOS preview
+# CNC 0.0.22 · macOS preview
 
 CNC is an Odin toolkit for desktop apps. Compose widgets in one
 `cnc_app` view and send typed messages to an actor. Layout, focus,
 text editing behavior, themes, and actor transitions can be tested
 without opening an OS window.
 
+[Desktop APIs and live tooling](docs/DESKTOP.md) · [Native benchmarks](benchmarks/hello/V017.md)
+
 ## Install
 
 Use [Odin dev-2026-12](https://github.com/odin-lang/Odin/releases/tag/dev-2026-12),
 [Moon 2.6.6](https://moonrepo.dev/docs/install), SDL3, and SDL3_ttf.
-Keep `odin` and `moon` on your `PATH`. Proto can pick up the Moon version
-from `.prototools`.
+Keep `moon` on your `PATH`. Proto can pick up the Moon version from `.prototools`.
+Workbench's Moon tasks and `tools/cnc` look for `odin` on `PATH` first, then
+try `build/toolchain/odin-macos-*/odin`. Direct `odin` commands still need it on `PATH`.
 
-The supported preview targets macOS with Metal. Use Xcode command line
+The supported preview targets macOS with Core Animation and Metal. Use Xcode command line
 tools, Python 3.9+ for project commands, and Homebrew for both libraries.
 
 ```sh
@@ -21,6 +24,10 @@ odin build apps/cli -out:build/cnc
 build/cnc doctor
 build/cnc dev
 ```
+
+Run `moon run workbench:run` and open **Components** to browse [80 live examples](docs/COMPONENTS.md),
+switch themes and inspect the Odin source. For the [documentation website](apps/web/README.md),
+run `moon run web:dev` after installing the web dependencies.
 
 The default app is [Workbench](apps/workbench/main.odin). Scroll through a
 million rows, choose Detach to move the inspector to a second window, or
@@ -31,6 +38,10 @@ See the [phase report](docs/ROADMAP.md) and [macOS guide](apps/web/src/content/d
 Other platform backends remain in the source tree and are outside this preview.
 
 ## Run the examples
+
+[Inkwell](examples/inkwell/README.md) pairs a macOS writing client with an
+EmDash blog. Start the blog and finish owner setup, then run
+`examples/inkwell/run` to open the editor.
 
 ```sh
 moon run margin:run
@@ -101,6 +112,51 @@ package. New apps use `cnc_theme` and `cnc_app`.
 
 Atkinson Hyperlegible ships with its [OFL](packages/cnc_ui/assets/OFL.txt).
 The text engine uses the glyphs available in the supplied fonts.
+
+### Rendering
+
+On macOS, small windows without an animation callback start with a raster image
+presented by Core Animation. A burst of draws or an increase in size moves
+the window to SDL GPU (Metal on macOS). Set `render_mode = .GPU` on `app.Application` for
+continuous interaction from the first frame. See [renderer selection](docs/DESKTOP.md#renderer-selection)
+for thresholds and tradeoffs.
+
+### Retaining part of a view
+
+Use `app.retained` for a subtree that changes less often than the rest of
+the window. [Inkwell](examples/inkwell/desktop/view.odin) skips sidebar
+construction while editing a draft.
+
+```odin
+rail := app.retained(c, 1, {u64(s.connected), u64(s.dev), s.posts_revision,
+    s.query_revision, u64(s.filter), u64(s.generation)}, s, sidebar)
+```
+
+Use a unique nonzero key per session. Include every input affecting the
+builder, including message payloads, in the ordered list of values or
+revisions. Track time explicitly for animations. CNC checks the builder,
+viewport, theme and Reduce Motion automatically. The snapshot is passed
+to the builder on misses. Nested calls share the outer dependencies.
+
+Treat returned children as immutable. Allocate them with the builder's
+context. Copy borrowed strings, slices and callback data into that allocator
+if they could expire before the next rebuild. An absent subtree is released
+at the end of the frame.
+
+CNC lays out the retained root each draw so you can position and style it.
+Its immutable descendants can reuse measurements and placement. Changes
+to width, clipping, scroll position, inherited theme or display scale
+invalidate the affected work. Focus and hit testing use current controls.
+
+The GPU renderer can reuse the previous frame's vertices for unchanged
+descendants. Text fields, custom paint callbacks and custom theme painters
+draw normally. CNC submits a complete frame, including reused vertices.
+A change to the glyph atlas invalidates cached drawing data.
+
+F12 and preview JSON expose per-frame counts. `retained_hits` and
+`retained_misses` count builders. `layout_reused` counts nodes whose
+placement was restored. `paint_reused` counts replayed drawing ranges.
+Software previews render every pixel again, so their paint count is zero.
 
 ## Verify
 

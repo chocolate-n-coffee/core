@@ -22,6 +22,7 @@ Session :: struct($M: typeid) {
 	input_field, drag_slider: core.ID,
 	frame_number: u64,
 	profile: Frame_Profile,
+	retained, rows: Retained_Scene(M),
 	clock: Clock,
 }
 
@@ -32,6 +33,8 @@ init_session :: proc(session: ^Session($M), ref: state.Ref(M), preset: core.Pres
 }
 
 destroy_session :: proc(session: ^Session($M)) {
+	sweep_scene(&session.retained, true)
+	sweep_scene(&session.rows, true)
 	destroy_fields(&session.edits)
 	delete(session.scroll)
 	mem.dynamic_arena_destroy(&session.arena)
@@ -44,12 +47,12 @@ draw_session :: proc(session: ^Session($M), snapshot: $S, view: proc(S, ^Build_C
 	mem.dynamic_arena_reset(&session.arena)
 	session.frame_number += 1
 	allocator := mem.dynamic_arena_allocator(&session.arena)
-	ctx := Build_Context(M){allocator, viewport, tokens, session.clock}
+	ctx := Build_Context(M){allocator, viewport, tokens, session.clock, &session.retained}
 	session.frame = {canvas = &session.canvas, allocator = allocator,
 		nodes = make([dynamic]^View_Node(M), 0, 64, allocator),
 		controls = make([dynamic]core.Control, 0, 32, allocator),
 		by_id = make(map[core.ID]^View_Node(M), 32, allocator),
-		scroll = &session.scroll, edits = &session.edits, clock = session.clock, sequence = session.frame_number}
+		scroll = &session.scroll, edits = &session.edits, clock = session.clock, rows = &session.rows, sequence = session.frame_number}
 	root := view(snapshot, &ctx)
 	build_frame(&session.frame, &ctx, root, session.navigation.scene)
 	frame := &session.frame
@@ -57,7 +60,11 @@ draw_session :: proc(session: ^Session($M), snapshot: $S, view: proc(S, ^Build_C
 	sync_field_focus(session)
 	layout := time.tick_since(start)
 	paint_frame(&session.frame, viewport, tokens, session.navigation.scene.interaction)
-	session.profile = {session.frame_number, len(frame.nodes), len(frame.controls), layout, time.tick_since(start) - layout}
+	session.profile = {session.frame_number, len(frame.nodes), len(frame.controls),
+		session.retained.hits, session.retained.misses, frame.layout_reused, frame.paint_reused, session.rows.hits, session.rows.recycled,
+		layout, time.tick_since(start) - layout}
+	sweep_scene(&session.retained)
+	sweep_scene(&session.rows, recycle = true)
 	// A short grace period preserves offsets while a drawer is closed or replaced.
 	if session.frame_number % 120 == 0 {
 		stale := make([dynamic]core.ID, 0, 8, allocator)
@@ -90,7 +97,14 @@ input_session :: proc(session: ^Session($M), input: core.Input) -> bool {
 	}
 	if input.kind == .Wheel && scroll_at(frame, &session.scroll, input) { return true }
 	if input.kind == .Key && scroll_key(frame, &session.scroll, session.navigation.scene.interaction.focused, input.key) { return true }
+	pressed := frame.by_id[session.navigation.scene.interaction.pressed]
 	changed, activation := nav.dispatch(&session.navigation, frame.controls[:], frame.scaffold, &frame.shell, input)
+	if input.kind == .Up && pressed != nil && pressed.widget.on_reorder != nil && !pressed.widget.disabled {
+		target := frame.by_id[core.hit(frame.controls[:],input.x,input.y).id]
+		if target != nil && target != pressed && target.parent == pressed.parent && target.widget.on_reorder != nil && !target.widget.disabled {
+			return state.send(session.ref,pressed.widget.on_reorder(pressed.widget.drag_index,target.widget.drag_index))
+		}
+	}
 	if event, ok := activation.?; ok {
 		node := frame.by_id[event.id]
 		if node == nil { return changed }

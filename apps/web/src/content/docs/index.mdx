@@ -1,58 +1,9 @@
 ---
-title: CNC — Headless Desktop UI Toolkit for Odin
-description: Declarative widget behavior, adaptive Scaffold layouts, and an XState-inspired actor runtime for Odin desktop apps.
+title: Desktop UI for Odin
+description: Build desktop apps in Odin. Browse 80 Workbench examples, inspect their source and run the macOS preview.
 template: splash
-hero:
-  layout: centered
-  announcement:
-    text: Headless core · Typed actor runtime · SDL3 host
-    link: /getting-started/introduction/
-  title: Headless desktop UI, built for Odin.
-  tagline: CNC separates widget behavior, adaptive Scaffold geometry, and typed actor state from rendering and OS windows.
-  actions:
-    - text: Get Started
-      link: /getting-started/introduction/
-      icon: right-arrow
-      variant: primary
-    - text: Explore Scaffold
-      link: /components/scaffold/
-      variant: minimal
 ---
 
-import ComponentPreview from '../../components/ComponentPreview.astro';
-import ScaffoldDemo from '../../components/ScaffoldDemo.astro';
+import Home from '../../components/Home.astro';
 
-<ComponentPreview title="Scaffold — Adaptive Workspace" badge="cnc_core · arrange_scaffold">
-  <ScaffoldDemo slot="preview" />
-  <div slot="code">
-```odin
-return app.scaffold(ctx, app.column(ctx, {
-    app.text(ctx, "Overview"),
-    app.button(ctx, "Open notebook", Navigate(.Notes)),
-}), top = app.text(ctx, "CNC Workspace"), navigation = sidebar)
-```
-  </div>
-</ComponentPreview>
-
-<div class="cnc-grid not-content">
-  <a class="cnc-card" href="/architecture/overview/">
-    <span class="cnc-card-kicker">packages/cnc_core</span>
-    <h3 class="cnc-card-title">Headless Widget &amp; Scaffold</h3>
-    <p class="cnc-card-desc">Zero SDL3 imports. Layout geometry and hit testing share the exact same logical rectangles.</p>
-  </a>
-  <a class="cnc-card" href="/architecture/state-runtime/">
-    <span class="cnc-card-kicker">packages/cnc_state</span>
-    <h3 class="cnc-card-title">Typed Actor Runtime</h3>
-    <p class="cnc-card-desc">XState-inspired machines with pure transitions, typed commands, observers, and child lifecycle safety.</p>
-  </a>
-  <a class="cnc-card" href="/architecture/theming-and-backends/">
-    <span class="cnc-card-kicker">packages/cnc_theme</span>
-    <h3 class="cnc-card-title">Theme Tokens &amp; Variants</h3>
-    <p class="cnc-card-desc">Choose light, dark, or system appearance and override tokens for a single subtree.</p>
-  </a>
-  <a class="cnc-card" href="/guides/storybook/">
-    <span class="cnc-card-kicker">apps/storybook &amp; apps/cli</span>
-    <h3 class="cnc-card-title">Desktop Storybook &amp; CLI</h3>
-    <p class="cnc-card-desc">Inspect live actor traces across styles and viewports, or scaffold standalone apps with <code>cnc create</code>.</p>
-  </a>
-</div>
+<Home />

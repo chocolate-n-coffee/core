@@ -3,7 +3,7 @@ package application
 import "core:strings"
 import core "cnc:cnc_core"
 
-Placement :: enum { Below, Center, Bottom_End }
+Placement :: enum { Below, Center, Bottom_End, Left, Right, Bottom, Hover }
 
 @(private)
 Portal :: struct($M: typeid) { anchor: ^View_Node(M), content: Widget(M) }
@@ -97,14 +97,18 @@ tooltip :: proc(ctx: ^Build_Context($M), child: Widget(M), help: string) -> Widg
 }
 
 @(private)
-place_portals :: proc(frame: ^Frame($M)) {
+place_portals :: proc(frame: ^Frame($M), interaction: core.Interaction) {
 	viewport := frame.root_bounds
 	for current := 0; current < len(frame.portals); current += 1 {
 		portal := frame.portals[current]
 		anchor := portal.anchor
 		w := anchor.widget
 		r := anchor.layout.bounds
-		if w.placement == .Below && anchor.layout.clip.w <= 0 { continue }
+		if w.placement == .Hover {
+			trigger := cast(^View_Node(M))anchor.layout.children[0].user
+			if trigger.id != interaction.hovered && trigger.id != interaction.focused { continue }
+		}
+		if (w.placement == .Below || w.placement == .Hover) && (anchor.layout.clip.w <= 0 || anchor.layout.clip.h <= 0) { continue }
 		if frame.modal && !w.modal {
 			inside := false
 			for ancestor := anchor; ancestor != nil; ancestor = ancestor.parent {
@@ -117,21 +121,32 @@ place_portals :: proc(frame: ^Frame($M)) {
 			frame.modal = true
 			frame.modal_dismiss = w.on_dismiss
 			frame.modal_layer = len(frame.nodes)
-			frame.modal_shade = w.placement == .Center
+			frame.modal_shade = w.placement != .Below
 		}
 		first := len(frame.nodes)
 		panel := build_node(frame, portal.content, anchor.colors, anchor.zone, anchor.id, 1, true)
 		panel.parent = anchor
 		panel.layout.box.clip = true
-		wide := max(220, r.w) if w.placement == .Below else (420 if w.placement == .Center else 300)
+		metrics := anchor.colors.components
+		wide := max(1,metrics.sheet)
+		if w.placement == .Center { wide = metrics.dialog }
+		if w.placement == .Below || w.placement == .Hover {
+			wide = max(metrics.popup,r.w,panel.layout.box.width.minimum)
+		}
 		width := min(max(0, viewport.w - 16), wide)
 		limit := max(0, viewport.h - 16)
+		if w.placement == .Bottom { width = viewport.w }
 		core.measure_layout(&panel.layout, width)
 		height := min(limit, panel.layout.preferred.h)
 		x := viewport.x + (viewport.w - width) / 2
 		y := viewport.y + (viewport.h - height) / 2
 		#partial switch w.placement {
-		case .Below:
+		case .Left, .Right:
+			height, y = viewport.h, viewport.y
+			x = viewport.x if w.placement == .Left else viewport.x + viewport.w - width
+		case .Bottom:
+			x, y = viewport.x, viewport.y + viewport.h - height
+		case .Below, .Hover:
 			x = clamp(r.x, viewport.x + 8, viewport.x + viewport.w - width - 8)
 			y = r.y + r.h + 4
 			if y + height > viewport.y + viewport.h - 8 { y = max(viewport.y + 8, r.y - height - 4) }

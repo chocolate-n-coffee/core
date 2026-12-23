@@ -1,6 +1,7 @@
 package application
 
 import "core:math"
+import "core:mem"
 import "core:strings"
 import "core:time"
 import core "cnc:cnc_core"
@@ -9,6 +10,9 @@ import theme "cnc:cnc_theme"
 Frame_Profile :: struct {
 	frame: u64,
 	nodes, controls: int,
+	retained_hits, retained_misses: int,
+	layout_reused, paint_reused: int,
+	rows_reused, rows_recycled: int,
 	layout_ns, paint_ns: time.Duration,
 }
 
@@ -81,10 +85,10 @@ Semantic_Node :: struct {
 	enabled, focused, selected, actionable: bool,
 }
 
-inspect :: proc(session: ^Session($M)) -> []Semantic_Node {
+inspect :: proc(session: ^Session($M), allocator: mem.Allocator = {}) -> []Semantic_Node {
 	f := &session.frame
 	if len(f.nodes) == 0 { return nil }
-	nodes := make([]Semantic_Node, len(f.nodes), f.allocator)
+	nodes := make([]Semantic_Node, len(f.nodes), f.allocator if allocator.procedure == nil else allocator)
 	for n, i in f.nodes {
 		w := n.widget
 		label := w.placeholder if w.kind == .Text_Field else w.label

@@ -15,6 +15,7 @@ main :: proc() {
 		title = PROJECT_TITLE,
 		preset = .Sidebar_To_Top,
 		initial = {page = .Overview},
+		reload_valid = proc(s: model.Snapshot) -> bool { return s.page==.Overview || s.page==.Notes },
 		update = model.transition,
 		view = workspace,
 	}) { os.exit(1) }

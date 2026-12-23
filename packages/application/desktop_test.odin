@@ -74,3 +74,32 @@ virtual_data_limits_widgets_to_viewport :: proc(t: ^testing.T) {
 	for node in frame.nodes { if node.widget.label == "A" { count += 1 } }
 	testing.expect_value(t,count,4)
 }
+
+@(test)
+indexed_rows_recycle_storage_without_reusing_messages :: proc(t: ^testing.T) {
+	tree := core.make_sum_tree(1_000_000,20)
+	defer core.destroy_sum_tree(&tree)
+	testing.expect(t,core.sum_set(&tree,0,40))
+	testing.expect_value(t,core.sum_seek(&tree,39),0)
+	testing.expect_value(t,core.sum_seek(&tree,40),1)
+	testing.expect_value(t,core.sum_prefix(&tree,1_000_000),f64(20_000_020))
+	session: Session(int)
+	init_session(&session,{}, {},test_canvas(),{})
+	defer destroy_session(&session)
+	for step in 0..<5 {
+		mem.dynamic_arena_reset(&session.arena)
+		ctx,frame := test_context(int,&session.arena,&session.canvas,&session.scroll,&session.edits,{0,0,200,80})
+		frame.rows,frame.sequence = &session.rows,u64(step+1)
+		list := indexed_list(&ctx,&tree,0,proc(c: ^Build_Context(int),i:int,_:rawptr) -> Widget(int) {
+			return button(c,"Row",i)
+		})
+		build_frame(&frame,&ctx,list,{})
+		first := frame.controls[0]
+		testing.expect_value(t,frame.by_id[first.id].widget.on_press.? or_else -1,step)
+		testing.expect(t,len(frame.controls)<=4)
+		if step>0 { testing.expect(t,session.rows.hits>=2) }
+		if step>=2 { testing.expect_value(t,session.rows.recycled,1) }
+		testing.expect(t,scroll_at(&frame,&session.scroll,{kind=.Wheel,x=3,y=3,wheel=first.bounds.h}))
+		sweep_scene(&session.rows,recycle=true)
+	}
+}

@@ -14,11 +14,19 @@ jobs:
           mkdir -p "$RUNNER_TEMP/odin"
           curl -fsSL https://github.com/odin-lang/Odin/releases/download/dev-2026-12/odin-macos-arm64-dev-2026-12.tar.gz | tar xz --strip-components=1 -C "$RUNNER_TEMP/odin"
           echo "$RUNNER_TEMP/odin" >> "$GITHUB_PATH"
+      - name: Type-check desktop rendering on Linux and Windows
+        run: |
+          odin check apps/workbench -collection:cnc=packages -target:linux_amd64
+          odin check apps/workbench -collection:cnc=packages -target:windows_amd64
       - name: Check framework and preview
         run: |
           odin build apps/cli -out:build/cnc
           build/cnc doctor
+          clang -O2 -fobjc-arc -framework Foundation -framework CoreGraphics benchmarks/hello/measure.m -o build/measure
+          build/measure --check-clock
           build/cnc test
           python3 tools/verify.py
+          odin build apps/workbench -collection:cnc=packages -define:CNC_DEV=true -out:build/gallery
+          python3 tools/verify_gallery.py
       - name: Verify local bundle
-        run: build/cnc bundle
+        run: build/cnc release

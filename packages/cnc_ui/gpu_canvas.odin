@@ -1,6 +1,7 @@
 package cnc_ui
 
 import "core:c"
+import core "cnc:cnc_core"
 import "core:math"
 import sdl "vendor:sdl3"
 import ttf "vendor:sdl3/ttf"
@@ -33,15 +34,21 @@ GPU_Canvas :: struct {
 	vertices: [dynamic]GPU_Vertex,
 	batches: [dynamic]GPU_Batch,
 	frame_text: [dynamic]^ttf.Text,
+	text_engines: [4]^ttf.TextEngine,
+	previous_vertices: [dynamic]GPU_Vertex,
+	previous_batches: [dynamic]GPU_Batch,
+	frame, generation: u64,
+	recorded: bool,
 }
 
-init_gpu_canvas :: proc(canvas: ^Canvas, window: ^sdl.Window, secondary_font: []byte) -> (ok: bool) {
+init_gpu_canvas :: proc(canvas: ^Canvas, window: ^sdl.Window, secondary_font: []byte, frames_in_flight: u32 = 1) -> (ok: bool) {
 	defer if !ok { cleanup_canvas_failure(canvas) }
 	gpu := &canvas.gpu
 	gpu.device = sdl.CreateGPUDevice(CANVAS_SHADER_FORMATS, ODIN_DEBUG, nil)
 	if gpu.device == nil { return false }
 	if !sdl.ClaimWindowForGPUDevice(gpu.device, window) { return false }
 	gpu.window = window
+	if frames_in_flight != 2 && !sdl.SetGPUAllowedFramesInFlight(gpu.device,frames_in_flight) { return false }
 	gpu.pipeline = create_canvas_pipeline(gpu.device, sdl.GetGPUSwapchainTextureFormat(gpu.device, window))
 	if gpu.pipeline == nil { return false }
 	gpu.sampler = sdl.CreateGPUSampler(gpu.device, {
@@ -55,8 +62,7 @@ init_gpu_canvas :: proc(canvas: ^Canvas, window: ^sdl.Window, secondary_font: []
 	if gpu.sampler == nil || !init_gpu_white(gpu) || !init_canvas_fonts(canvas, secondary_font) {
 		return false
 	}
-	canvas.text_engine = ttf.CreateGPUTextEngine(gpu.device)
-	return canvas.text_engine != nil
+	return true
 }
 
 @(private)
@@ -71,6 +77,8 @@ destroy_gpu_canvas :: proc(gpu: ^GPU_Canvas) {
 	delete(gpu.vertices)
 	delete(gpu.batches)
 	delete(gpu.frame_text)
+	delete(gpu.previous_vertices)
+	delete(gpu.previous_batches)
 }
 
 @(private)
@@ -117,6 +125,10 @@ begin_gpu_frame :: proc(canvas: ^Canvas, scale: f32) -> Maybe(Rect) {
 		return nil
 	}
 	gpu.command = command
+	gpu.frame += 1
+	if gpu.extent.w != c.int(w) || gpu.extent.h != c.int(h) || gpu.scale != scale {
+		gpu.generation += 1
+	}
 	gpu.extent = {0, 0, c.int(w), c.int(h)}
 	gpu.clip = gpu.extent
 	gpu.scale = scale if scale > 0 else 1
@@ -135,6 +147,11 @@ end_gpu_frame :: proc(canvas: ^Canvas) {
 	gpu.command = nil
 	gpu.target = nil
 	clear_gpu_text(gpu)
+	if gpu.recorded {
+		gpu.previous_vertices, gpu.vertices = gpu.vertices, gpu.previous_vertices
+		gpu.previous_batches, gpu.batches = gpu.batches, gpu.previous_batches
+		gpu.recorded = false
+	}
 	clear(&gpu.vertices)
 	clear(&gpu.batches)
 }
@@ -264,4 +281,31 @@ encode_gpu_frame :: proc(gpu: ^GPU_Canvas) -> bool {
 	}
 	sdl.EndGPURenderPass(pass)
 	return true
+}
+
+// Reuse tessellation only. The swapchain still needs a complete frame, and
+// texture bindings and scissor changes must follow the current draw order.
+begin_span :: proc(gpu: ^GPU_Canvas, span: ^core.Paint_Span, reuse: bool) -> bool {
+	old := span^
+	span^ = {frame = gpu.frame, generation = gpu.generation,
+		first = len(gpu.vertices), batch = max(0, len(gpu.batches) - 1)}
+	if !reuse || old.frame + 1 != gpu.frame || old.generation != gpu.generation ||
+	   old.end <= old.first || old.end > len(gpu.previous_vertices) { return false }
+
+	// Adjacent widgets can share a batch. Copy only the overlapping vertices.
+	for batch in gpu.previous_batches[old.batch:] {
+		first := max(old.first, int(batch.first))
+		end := min(old.end, int(batch.first + batch.count))
+		if end <= first { continue }
+		gpu_batch(gpu, batch.texture, u32(end - first))
+		append(&gpu.vertices, ..gpu.previous_vertices[first:end])
+		if end == old.end { break }
+	}
+	end_span(gpu, span)
+	return true
+}
+
+end_span :: proc(gpu: ^GPU_Canvas, span: ^core.Paint_Span) {
+	span.end = len(gpu.vertices)
+	if span.end > span.first { gpu.recorded = true }
 }

@@ -18,3 +18,10 @@ text_edit_insert :: editing.text_edit_insert
 text_edit_composition :: editing.text_edit_composition
 text_edit_set_composition :: editing.text_edit_set_composition
 text_edit_clear_composition :: editing.text_edit_clear_composition
+Document :: editing.Document
+document_init :: editing.document_init
+document_destroy :: editing.document_destroy
+document_range :: editing.document_range
+document_replace :: editing.document_replace
+document_undo :: editing.document_undo
+document_redo :: editing.document_redo

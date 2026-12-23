@@ -271,3 +271,87 @@ header.header {
   font-size: 0.72rem;
   color: var(--muted-foreground);
 }
+
+/* Shared palette for documentation, home and the component explorer. */
+:root {
+  --paper: #25211f;
+  --wash: #322e2a;
+  --cnc-bg: #191715;
+  --cnc-ink: #fff9f1;
+  --cnc-sub: #c3b8ae;
+  --cnc-border: #423b36;
+  --rust: #ffa572;
+}
+:root[data-theme="light"] {
+  --paper: #fff;
+  --wash: #f4f2ee;
+  --cnc-bg: #fcfaf7;
+  --cnc-ink: #271e19;
+  --cnc-sub: #685e57;
+  --cnc-border: #e5dfd8;
+  --rust: #b84517;
+}
+html:root {
+  --background: var(--cnc-bg);
+  --foreground: var(--cnc-ink);
+  --border: var(--cnc-border);
+  --muted-foreground: var(--cnc-sub);
+  --sl-color-bg: var(--cnc-bg);
+  --sl-color-text: var(--cnc-sub);
+  --sl-color-white: var(--cnc-ink);
+  --sl-color-text-accent: var(--rust);
+}
+header.header {border-bottom-color: var(--cnc-border) !important}
+.site-title {letter-spacing:-.05em}
+main:has(.cnc-page) .content-panel:first-child, main:has(.cnc-page) footer {display:none}
+main:has(.cnc-page) .content-panel {padding-block:0;border:0}
+main:has(.cnc-page) .sl-container {max-width:74rem;margin:auto}
+.cnc-page {color:var(--cnc-ink);font-family:var(--sl-font);text-align:left}
+:where(.cnc-page) :where(h1,h2,h3,p,pre){margin:0;color:inherit}
+:where(.cnc-page) a {text-decoration:none;color:inherit}
+:where(.cnc-page) button {font:inherit;cursor:pointer}
+.cnc-page :is(a,button,input):focus-visible {outline:2px solid var(--rust);outline-offset:4px}
+
+/* Sakura café palette */
+html:root {
+  --paper:#342133; --wash:#472a40; --cnc-bg:#251826;
+  --cnc-ink:#fff4f7; --cnc-sub:#e1c5d0; --cnc-border:#573243; --rust:#ffa8c2;
+  --sl-nav-height:5.6rem; --sl-color-accent-high:var(--cnc-ink);
+  --sl-color-accent:var(--rust); --sl-color-accent-low:var(--wash);
+  --sl-color-bg-sidebar:var(--paper); --sl-color-hairline:var(--cnc-border);
+  --accent:var(--wash); --accent-foreground:var(--rust);
+}
+html:root[data-theme='light'] {
+  --paper:#fff7fb; --wash:#ffe5f0; --cnc-bg:#fffbfd;
+  --cnc-ink:#61364f; --cnc-sub:#724c60; --cnc-border:#efcfde; --rust:#9b4068;
+}
+header.header{background:var(--paper)!important;box-shadow:0 2px 5px #46162412}
+.cafe-header .site-title img{height:3.45rem;width:3.45rem}
+.cafe-header .site-title span{display:none}
+.cafe-header .site-title::after{content:"CNC";font:700 1.65rem/1 var(--cnc-display);letter-spacing:-.06em;color:var(--rust)}
+.cafe-header .site-title{gap:.55rem}
+.cafe-header site-search button{background:var(--wash)}
+@media(max-width:430px){.cafe-header .site-title::after{font-size:1.2rem}.cafe-header .site-title{gap:.25rem}}
+@media(max-width:360px){.cafe-header .site-title::after{display:none}}
+.cafe-header .nav-bar a{font-size:.87rem;letter-spacing:.08em;font-weight:710;text-transform:uppercase}
+.cafe-header .nav-bar a:hover{color:var(--rust)}
+.cafe-header site-search button{border-radius:2rem}
+main:has(.home) .sl-container{max-width:1440px}
+main:has(.home) .content-panel{padding-inline:0}
+@media(max-width:1023px){
+  html:root{--sl-nav-height:4.4rem}
+  .cafe-header .site-title{display:flex!important}
+  .cafe-header .site-title img{height:2.55rem;width:2.55rem}
+  .cafe-header .site-title + nav + black-menu-button{display:block}
+}
+.cafe-header .site-title > img{max-width:none;max-height:none}
+header.header{backdrop-filter:none}
+
+:root {
+  --sl-font: "Inter Variable", system-ui, sans-serif;
+  --cnc-display: Poppins, var(--sl-font);
+}
+body, p { font-family: var(--sl-font); }
+h1, h2, h3, h4, h5, h6, .cafe-header nav, .home .copy a {
+  font-family: var(--cnc-display);
+}

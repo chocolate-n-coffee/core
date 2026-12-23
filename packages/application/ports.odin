@@ -17,6 +17,9 @@ Canvas :: struct {
 	stroke_rect: proc(^Canvas, core.Rect, f32, theme.Color),
 	set_clip: proc(^Canvas, core.Rect),
 	clear_clip: proc(^Canvas),
+	scale: f32,
+	begin_paint: proc(^Canvas, ^core.Paint_Span, bool) -> bool,
+	end_paint: proc(^Canvas, ^core.Paint_Span),
 }
 
 // A successful read transfers a string allocated with context.allocator.

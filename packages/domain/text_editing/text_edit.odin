@@ -16,6 +16,7 @@ Text_Composition :: struct { text: string, selection: Maybe(Text_Selection) }
 // each editor and call text_edit_destroy when that owner is done.
 Text_Edit :: struct {
 	anchor, cursor: int,
+	replaced: Text_Selection,
 	mode: Text_Edit_Mode,
 	buffer, preedit: [dynamic]byte,
 	preedit_selection: Maybe(Text_Selection),
@@ -90,6 +91,7 @@ text_edit_apply :: proc(edit: ^Text_Edit, action: Text_Edit_Action, extend := fa
 			}
 		}
 		if sel.start == sel.end { return false }
+		edit.replaced = sel
 		copy(edit.buffer[sel.start:], edit.buffer[sel.end:])
 		resize(&edit.buffer, len(value) - (sel.end - sel.start))
 		text_edit_collapse_after_change(edit, sel.start)
@@ -111,6 +113,7 @@ text_edit_insert :: proc(edit: ^Text_Edit, input: string) -> (changed: bool, err
 	}
 	value := text_edit_text(edit)
 	sel := text_edit_selection(edit)
+	edit.replaced = sel
 	remaining := len(value) - (sel.end - sel.start)
 	if len(input) > max(int) - remaining { return false, .Out_Of_Memory }
 

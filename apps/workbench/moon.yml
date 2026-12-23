@@ -1,12 +1,12 @@
 tasks:
   build:
-    command: odin
-    args: [build, ., "-collection:cnc=../../packages", "-out:../../build/workbench"]
+    command: ../../tools/with-odin
+    args: [odin, build, ., "-collection:cnc=../../packages", "-out:../../build/workbench"]
     options:
       cache: false
   run:
-    command: odin
-    args: [run, ., "-collection:cnc=../../packages", "-out:../../build/workbench", "-define:CNC_DEV=true"]
+    command: ../../tools/with-odin
+    args: [odin, run, ., "-collection:cnc=../../packages", "-out:../../build/workbench", "-define:CNC_DEV=true"]
     options:
       cache: false
       runInCI: false

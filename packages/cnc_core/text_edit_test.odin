@@ -250,3 +250,46 @@ text_edit_reuses_capacity_and_stages_borrowed_input :: proc(t: ^testing.T) {
 		testing.expect_value(t, text_edit_text(&edit)[4*i:4*i+4], "azef")
 	}
 }
+
+@(test)
+piece_table_undo_branch_and_utf8_boundaries :: proc(t: ^testing.T) {
+	doc: Document
+	document_init(&doc,"aéz")
+	defer document_destroy(&doc)
+	testing.expect(t,!document_replace(&doc,2,3,"x"))
+	testing.expect(t,document_replace(&doc,1,3,"☕"))
+	testing.expect(t,document_replace(&doc,0,4,"OK"))
+	_,ok := document_undo(&doc)
+	testing.expect(t,ok)
+	result := document_range(&doc,0,doc.length)
+	defer delete(result)
+	testing.expect_value(t,result,"a☕z")
+	_,ok = document_redo(&doc)
+	testing.expect(t,ok)
+	_,_ = document_undo(&doc)
+	_,_ = document_undo(&doc)
+	testing.expect(t,document_replace(&doc,3,3,"!"))
+	_,ok = document_redo(&doc)
+	testing.expect(t,!ok)
+	last := document_range(&doc,0,doc.length)
+	defer delete(last)
+	testing.expect_value(t,last,"aé!z")
+}
+
+@(test)
+large_document_preserves_backing_storage :: proc(t: ^testing.T) {
+	data := make([]byte,10*1024*1024)
+	defer delete(data)
+	for &b in data { b='a' }
+	doc: Document
+	document_init(&doc,string(data))
+	defer document_destroy(&doc)
+	original := raw_data(doc.original)
+	for i in 0..<100 {
+		testing.expect(t,document_replace(&doc,5*1024*1024,5*1024*1024,"x"))
+	}
+	testing.expect(t,doc.length==len(data)+100 && raw_data(doc.pieces[0])==original)
+	last := document_range(&doc,5*1024*1024-1,5*1024*1024+2)
+	defer delete(last)
+	testing.expect_value(t,last,"axx")
+}

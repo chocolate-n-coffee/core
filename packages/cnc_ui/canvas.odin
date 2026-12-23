@@ -49,7 +49,9 @@ destroy_canvas :: proc(canvas: ^Canvas) {
 	destroy_text_cache(canvas)
 	if gpu.device != nil {
 		clear_gpu_text(gpu)
-		ttf.DestroyGPUTextEngine(canvas.text_engine)
+		for engine in gpu.text_engines {
+			if engine != nil { ttf.DestroyGPUTextEngine(engine) }
+		}
 		destroy_gpu_canvas(gpu)
 	} else if canvas.text_engine != nil {
 		ttf.DestroyRendererTextEngine(canvas.text_engine)
@@ -67,7 +69,8 @@ fill :: proc(canvas: ^Canvas, rect: Rect, color: Color) {
 	if canvas.gpu.device != nil {
 		gpu_fill(&canvas.gpu, rect, color)
 	} else {
-		target := sdl.FRect{rect.x, rect.y, rect.w, rect.h}
+		s := canvas_text_scale(canvas)
+		target := sdl.FRect{rect.x*s, rect.y*s, rect.w*s, rect.h*s}
 		sdl.SetRenderDrawColor(canvas.renderer, color.r, color.g, color.b, color.a)
 		sdl.RenderFillRect(canvas.renderer, &target)
 	}
@@ -105,9 +108,10 @@ set_clip :: proc(canvas: ^Canvas, rect: Rect) {
 	if canvas.gpu.device != nil {
 		set_gpu_clip(&canvas.gpu, rect)
 	} else {
-		x, y := math.floor(rect.x), math.floor(rect.y)
-		w := math.ceil(rect.x + rect.w) - x if rect.w > 0 else 0
-		h := math.ceil(rect.y + rect.h) - y if rect.h > 0 else 0
+		s := canvas_text_scale(canvas)
+		x, y := math.floor(rect.x*s), math.floor(rect.y*s)
+		w := math.ceil((rect.x + rect.w)*s) - x if rect.w > 0 else 0
+		h := math.ceil((rect.y + rect.h)*s) - y if rect.h > 0 else 0
 		clip := sdl.Rect{c.int(x), c.int(y), c.int(w), c.int(h)}
 		sdl.SetRenderClipRect(canvas.renderer, &clip)
 	}

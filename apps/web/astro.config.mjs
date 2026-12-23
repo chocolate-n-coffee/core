@@ -5,23 +5,24 @@ import starlightLlmsTxt from 'starlight-llms-txt';
 
 export default defineConfig({
   site: 'https://cnc-ui.dev',
+  devToolbar: { enabled: false },
   integrations: [
     starlight({
-      title: 'CNC',
+      title: 'Chocolate N Coffee',
+      components: { Header: './src/components/CafeHeader.astro' },
       description: 'Headless UI widget toolkit and XState-inspired actor runtime for Odin desktop apps.',
       logo: {
-        src: './src/assets/cnc-mark.svg',
-        alt: 'CNC',
+        src: './src/assets/cnc.png',
+        alt: "Chocolate N Coffee",
       },
-      favicon: '/favicon.svg',
+      favicon: '/cafe/cnc-icon.png',
       customCss: ['./src/styles/custom.css'],
       plugins: [
         starlightThemeBlack({
           navLinks: [
+            { label: 'Components', slug: 'components' },
             { label: 'Docs', slug: 'getting-started/introduction' },
-            { label: 'Architecture', slug: 'architecture/overview' },
-            { label: 'Components', slug: 'components/scaffold' },
-            { label: 'CLI & Storybook', slug: 'guides/storybook' },
+            { label: 'Workbench', slug: 'guides/macos' },
           ],
           docs: {
             showMarkdownActions: {
@@ -60,17 +61,14 @@ export default defineConfig({
         },
         {
           label: 'Components',
-          items: [
-            { label: 'Scaffold', slug: 'components/scaffold' },
-            { label: 'Button', slug: 'components/button' },
-            { label: 'Tabs', slug: 'components/tabs' },
-          ],
+          items: [{ autogenerate: { directory: 'components' } }],
         },
         {
           label: 'Guides & Tooling',
           items: [
             { label: 'Storybook & Margin', slug: 'guides/storybook' },
             { label: 'macOS Workbench', slug: 'guides/macos' },
+            { label: 'CNC logo', slug: 'brand' },
             { label: 'CLI & SDL3 Setup', slug: 'guides/cli' },
           ],
         },

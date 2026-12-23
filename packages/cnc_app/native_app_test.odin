@@ -10,13 +10,13 @@ when #config(CNC_APP_SMOKE, false) {
 	Smoke_Message :: union {string, int, bool}
 	Smoke_Command :: enum { Paint_Result, Send_Timer }
 	Smoke_State :: struct { text_ok, result_ok, timer_ok: bool }
-	Smoke_Probe :: struct { text_input_active, result_ok: bool }
+	Smoke_Probe :: struct { text_input_active, result_ok, reused: bool }
 
 	@(test)
 	native_app_delivers_typed_text_worker_and_timer_events :: proc(t: ^testing.T) {
 		probe: Smoke_Probe
 		ok := run(Application(Smoke_State, Smoke_Message, Smoke_Command){
-			title = "CNC application smoke test", width = 460, height = 360, user = &probe,
+			title = "CNC application smoke test", render_mode = .GPU, width = 460, height = 360, user = &probe,
 			update = proc(before: Smoke_State, message: Smoke_Message) -> (Smoke_State, Maybe(Smoke_Command)) {
 				after := before
 				switch value in message {
@@ -32,7 +32,15 @@ when #config(CNC_APP_SMOKE, false) {
 			},
 			view = proc(snapshot: Smoke_State, ctx: ^Build_Context(Smoke_Message)) -> Widget(Smoke_Message) {
 				field := text_field(ctx, "Café" if snapshot.text_ok else "", proc(value: string) -> Smoke_Message { return value })
-				return column(ctx, {field, text(ctx, "Finished" if snapshot.timer_ok else "Waiting")})
+				status := retained(ctx, 1, {u64(snapshot.timer_ok)}, snapshot.timer_ok,
+					proc(done: bool, c: ^Build_Context(Smoke_Message)) -> Widget(Smoke_Message) {
+						return column(c, {text(c, "Finished" if done else "Waiting")})
+					})
+				return column(ctx, {field, status})
+			},
+			inspect_frame = proc(user: rawptr, profile: Frame_Profile, _: []Semantic_Node) {
+				probe := cast(^Smoke_Probe)user
+				probe.reused ||= profile.layout_reused > 0 && profile.paint_reused > 0
 			},
 			ready = proc(user: rawptr, host: ^ui.Surface, actor: ^state.Actor(Smoke_State, Smoke_Message, Smoke_Command)) {
 				_ = state.subscribe(actor, proc(user: rawptr, _: Smoke_Message, before, after: Smoke_State) {
@@ -68,5 +76,6 @@ when #config(CNC_APP_SMOKE, false) {
 		testing.expect(t, ok)
 		testing.expect(t, probe.text_input_active)
 		testing.expect(t, probe.result_ok)
+		testing.expect(t, probe.reused)
 	}
 }

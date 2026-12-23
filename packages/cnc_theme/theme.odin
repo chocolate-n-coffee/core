@@ -17,7 +17,13 @@ Visual :: struct { hovered, pressed, focused, selected, disabled: bool }
 Appearance :: struct { fill, ink, border, focus: Color, radius: f32 }
 Painter :: #type proc(theme: ^Theme, variant: Variant, visual: Visual) -> Appearance
 
+Component_Metrics :: struct {
+	icon, avatar, popup, sheet, dialog, property_label: f32,
+}
+DEFAULT_COMPONENTS :: Component_Metrics{20, 36, 220, 300, 420, 120}
+
 Theme :: struct {
+	components: Component_Metrics,
 	colors: Palette,
 	space: Spacing,
 	radius: Radii,
@@ -27,6 +33,7 @@ Theme :: struct {
 }
 
 LIGHT :: Theme{
+	components = DEFAULT_COMPONENTS,
 	colors = {
 		canvas = {239, 241, 245, 255}, surface = {255, 255, 255, 255}, sidebar = {246, 247, 250, 255},
 		elevated = {255, 255, 255, 255}, border = {208, 214, 223, 255}, shade = {17, 24, 39, 102},
@@ -41,6 +48,7 @@ LIGHT :: Theme{
 }
 
 DARK :: Theme{
+	components = DEFAULT_COMPONENTS,
 	colors = {
 		canvas = {20, 23, 30, 255}, surface = {28, 33, 42, 255}, sidebar = {23, 27, 35, 255},
 		elevated = {37, 44, 56, 255}, border = {69, 80, 98, 255}, shade = {3, 6, 12, 160},

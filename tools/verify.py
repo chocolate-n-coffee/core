@@ -30,6 +30,9 @@ assert "Record 1000000" in labels(last) and first != end
 assert capture("advance=500")[1] == first
 assert capture("advance=100")[1] != first
 filtered, _ = capture("click=Commands", "click=Search commands", "type=Reset")
+redo, _ = capture("click=Commands","click=Search commands","type=Reset","undo","redo")
+assert labels(redo) == labels(filtered)
+assert any(n["source"] for n in redo["nodes"])
 assert labels(filtered) == ["Search commands", "Reset workspace"]
 restored, _ = capture("click=Commands", "escape", "advance=500")
 assert labels(restored) == labels(initial)

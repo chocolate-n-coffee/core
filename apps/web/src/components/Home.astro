@@ -1,0 +1,52 @@
+---
+const shelves = [
+  ['Get started', [['Introduction','getting-started/introduction'],['Installation','getting-started/installation'],['Quickstart','getting-started/quickstart']]],
+  ['Component menu', [['All components','components'],['Forms','components/input-group'],['Charts','components/chart']]],
+  ['Inside CNC', [['Architecture','architecture/overview'],['State runtime','architecture/state-runtime'],['Theming','architecture/theming-and-backends']]],
+  ['Developer tools', [['Workbench','guides/macos'],['CLI reference','guides/cli'],['Storybook','guides/storybook']]],
+] as const;
+---
+<div class="cnc-page home not-content">
+  <section class="promo">
+    <img src="/cafe/sakura.webp" alt="Iced sakura latte and chocolate cold brew under cherry blossoms" width="1320" height="880" fetchpriority="high"/>
+    <div class="copy">
+      <span>CNC · Desktop UI for Odin</span>
+      <h1>Chocolate <br/>N Coffee</h1>
+      <p>Build your next desktop app with 80 component examples, typed state and a headless core.</p>
+      <a href="/components/">Explore the menu</a>
+    </div>
+  </section>
+  <section class="promo reverse">
+    <img src="/cafe/petal-desk.webp" alt="Pink latte, iced croissant and a keyboard under cherry blossoms" width="1320" height="880" loading="lazy"/>
+    <div class="copy">
+      <span>macOS preview · 0.0.22</span>
+      <h2>Take a seat at <br/>the Workbench</h2>
+      <p>Try native controls, change the theme and see the Odin code behind each example.</p>
+      <a href="/guides/macos/#open-the-native-gallery">Open Workbench guide</a>
+    </div>
+  </section>
+  <nav aria-label="More to explore">
+    {shelves.map(([title,links])=><div><h3>{title}</h3>{links.map(([name,url])=><a href={'/'+url+'/'}>{name}</a>)}</div>)}
+  </nav>
+  <div class="bottom">Chocolate N Coffee <a href="/brand/">CNC logo ↗</a></div>
+</div>
+<style>
+.home{max-width:1440px;margin:auto;padding-top:2rem}
+.promo{display:grid;grid-template-columns:1fr 1fr;background:#ffdaea;color:#713950;margin-bottom:2rem}
+.promo img{display:block;width:100%;height:100%;min-height:0;aspect-ratio:1.34;object-fit:cover}
+.copy{align-self:center;text-align:center;padding:clamp(2rem,4vw,4rem) 7%}
+.copy span{display:block;font-size:.84rem;text-transform:uppercase;font-weight:700;letter-spacing:.15em}
+h1,h2{font-size:clamp(2.4rem,5.6vw,5.3rem);font-weight:700;letter-spacing:-.046em;line-height:1.04;color:#943f66;margin:1.25rem 0}
+h2{font-size:clamp(2rem,4vw,4rem)}
+p{font-size:clamp(1.05rem,1.55vw,1.38rem);line-height:1.52;max-width:23em;margin:0 auto}
+.copy a{display:inline-block;border:1.5px solid currentColor;border-radius:50px;margin-top:1.7rem;padding:.55rem 1.35rem;font-size:1rem;font-weight:600;line-height:1.4;color:inherit}
+.copy a:hover{background:#fff6fa}
+.reverse{background:#ffe9f1;color:#713950}
+.reverse img{order:1}
+nav{background:var(--wash);display:grid;grid-template-columns:repeat(4,1fr);gap:2rem;padding:2.5rem 5%;border-top:1px solid var(--cnc-border)}
+h3{font-weight:570;font-size:1.2rem;margin-bottom:1rem}
+nav a{display:block;padding:.42rem 0;color:var(--cnc-sub)}
+nav a:hover,.bottom a:hover{text-decoration:underline}
+.bottom{border-top:1px solid var(--cnc-border);padding:1.5rem 5%;display:flex;justify-content:space-between;font-size:.9rem}
+@media(max-width:760px){.home{padding-top:1rem}.promo{grid-template-columns:1fr;margin-bottom:1rem}.promo img{aspect-ratio:1.5;order:0}.copy{padding:2.3rem 1.3rem}.copy span{font-size:.73rem}nav{grid-template-columns:1fr 1fr;gap:1.4rem}nav a{font-size:.9rem}h3{font-size:1.03rem}}
+</style>

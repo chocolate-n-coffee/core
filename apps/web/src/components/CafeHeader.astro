@@ -1,0 +1,26 @@
+---
+import '@fontsource-variable/inter';
+import '@fontsource/poppins/latin-600.css';
+import '@fontsource/poppins/latin-700.css';
+import SiteTitle from 'starlight-theme-black/overrides/SiteTitle.astro';
+import Search from '@astrojs/starlight/components/Search.astro';
+import ThemeSelect from 'starlight-theme-black/overrides/ThemeSelect.astro';
+---
+<div class="cafe-header">
+  <SiteTitle />
+  <div class="tools">
+    <Search />
+    <ThemeSelect />
+    <a class="outline" href="https://github.com/tsanyqudsi/chocolate-n-coffee">GitHub</a>
+    <a class="solid" href="/getting-started/installation/">Get started</a>
+  </div>
+</div>
+<style>
+.cafe-header,.tools{display:flex;align-items:center;justify-content:space-between;gap:1rem;height:100%}
+.cafe-header{max-width:1440px;margin:auto}
+.tools a{display:block;white-space:nowrap;border-radius:3rem;border:1px solid var(--cnc-ink);padding:.48rem 1.05rem;font-size:.9rem;font-weight:620;text-decoration:none;color:var(--cnc-ink);line-height:1.35}
+.tools .solid{background:#ffc8de;border-color:#ffc8de;color:#65314e}
+.tools .solid:hover{background:#ffb9d5;color:#61364f}.tools a:hover{background:var(--rust);border-color:var(--rust);color:var(--paper)}
+@media(max-width:1190px){.tools a.outline{display:none}}
+@media(max-width:760px){.tools{gap:.45rem}.tools a.solid{font-size:.82rem;padding:.42rem .8rem}}
+</style>

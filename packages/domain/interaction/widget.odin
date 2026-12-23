@@ -79,7 +79,7 @@ tabs :: proc(controls: ^[dynamic]Control, group, selection: ID, items: []Tab_Ite
 Input_Kind :: enum { Move, Down, Up, Leave, Wheel, Key }
 Key :: enum {
 	None, Tab, Enter, Space, Escape, Left, Right, Home, End, Page_Up, Page_Down, One, Two, Three,
-	Up, Down, Backspace, Delete, A, C, V, X,
+	Up, Down, Backspace, Delete, A, C, V, X, Z,
 }
 Input :: struct {
 	kind: Input_Kind,

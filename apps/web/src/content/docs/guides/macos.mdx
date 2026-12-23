@@ -12,6 +12,25 @@ cnc doctor
 cnc dev
 ```
 
+## Open the native gallery
+
+Choose **Components** in the records toolbar. Search for a component, select it
+and try the controls. Switch the theme, change the example state or choose
+**Reset example**. Use **Back to records** to return to the workspace.
+
+- `apps/workbench/gallery.odin` handles navigation, filtering, theme and example state.
+- `apps/workbench/examples.odin` defines the 80 samples and the snippets shown alongside them.
+- `packages/cnc_app/widgets.odin` exports the reusable component API.
+
+The [web gallery](/components/) shows software-rendered captures of the same examples.
+Native dialogs require the desktop application. To reproduce a chart preview locally, run
+
+```sh
+cnc screenshot click=Components 'click=Find component' type=Chart click=Chart
+```
+
+## Inspect the workspace
+
 Choose a row and click **Detach**. Select another row in the main window.
 The inspector shares the actor and updates its chart. Click **Dock** or
 close the inspector to return it to the main window. Press **Command-K**
@@ -19,7 +38,7 @@ to filter commands and **Escape** to restore focus.
 
 Press **F12** during development to see control bounds, the actor snapshot,
 draw batches and CPU times. Point at a widget to inspect its dimensions.
-The watcher rebuilds and restarts the process after source edits. State resets.
+The watcher restarts the process after source edits. Workbench can restore a compatible snapshot when its reload validator accepts it.
 
 ## Replay an interaction
 

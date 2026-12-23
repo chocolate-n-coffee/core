@@ -23,9 +23,26 @@ when composing a view with the current application tokens. A custom
 `Theme.painter` can resolve an appearance from the variant and visual state.
 Layout and input still use the same bounds.
 
+## Size components
+
+Start from `theme.LIGHT` or `theme.DARK`. The `components` field sets default sizes
+in logical units. The application can supply its own light and dark themes.
+
+```odin
+tokens := theme.LIGHT
+tokens.components.icon = 22
+tokens.components.avatar = 40
+tokens.components.sheet = 360
+tokens.components.dialog = 480
+```
+
 ## Desktop host
 
-`cnc_ui` uses SDL_GPU for drawing and SDL3_ttf for measuring, shaping, and
-drawing text. Metal shaders are bundled for macOS. The Vulkan backend uses
-the bundled SPIR-V shaders on Linux and Windows. Layout, actor, and theme
-tests can run without linking SDL.
+The supported desktop preview is macOS. In `.Automatic` mode a small window
+without an animation callback can start with a software snapshot presented
+by Core Animation. Rapid redraws or a larger window promote it to SDL GPU.
+Set `render_mode = .GPU` to start on the GPU immediately.
+
+SDL3_ttf measures and shapes text. The shader assets support Metal on macOS
+and Vulkan through SPIR-V. Windows and Linux runtime validation is pending.
+Layout, actor and theme tests can run without linking SDL.

@@ -45,26 +45,13 @@ preview :: proc(spec: Application($S,$M,$C), steps: []string) -> bool {
 		if i == len(steps) { break }
 		step := steps[i]
 		switch {
-		case strings.has_prefix(step, "click="):
-			label := step[6:]
-			target: core.ID
-			for n in app.inspect(&session) {
-				if !n.actionable || n.label != label { continue }
-				if target != 0 { fmt.eprintln("Ambiguous control",label); return false }
-				target = n.id
-			}
-			if target == 0 || !app.click(&session,target) { fmt.eprintln("Cannot click",label); return false }
 		case strings.has_prefix(step, "advance="):
 			ms, ok := strconv.parse_u64(step[8:])
 			if !ok || ms > max(u64)-session.clock.now_ms { return false }
 			session.clock.now_ms += ms
-		case strings.has_prefix(step, "type="):
-			if !app.native_session(&session, {kind = .Text_Input, text = step[5:]}) { return false }
-		case step == "end": _ = app.input_session(&session, {kind = .Key, key = .End})
-		case step == "escape": _ = app.input_session(&session, {kind = .Key, key = .Escape})
 		case step == "screenshot":
 			if !sdl.SavePNG(image, "build/preview.png") { return false }
-		case: fmt.eprintln("Unknown preview step", step); return false
+		case: if err := dispatch_step(&session,step); err!="" { fmt.eprintln(err); return false }
 		}
 	}
 	report := struct {
@@ -97,8 +84,10 @@ debug_overlay :: proc(desktop: ^Desktop($S,$M,$C), canvas: ^ui.Canvas, viewport:
 	for node in nodes {
 		if node.actionable { c->stroke_rect(node.clip,1,{42,180,230,190}) }
 	}
-	metrics := fmt.aprintf("F12    %d nodes    %d controls    %d batches    layout %d µs    paint %d µs",
-		p.nodes,p.controls,len(canvas.gpu.batches),i64(p.layout_ns)/1000,i64(p.paint_ns)/1000,allocator=alloc)
+	health := stats(&desktop.scheduler)
+	metrics := fmt.aprintf("F12    %d nodes    %d controls    %d batches    layout %d µs    paint %d µs    retained %d/%d    reused layout %d paint %d    p99 %d µs    slow %d/%d",
+		p.nodes,p.controls,len(canvas.gpu.batches),i64(p.layout_ns)/1000,i64(p.paint_ns)/1000,
+		p.retained_hits,p.retained_misses,p.layout_reused,p.paint_reused,health.p99_ns/1000,health.over_budget,health.samples,allocator=alloc)
 	y := max(0,viewport.h-78)
 	c->fill({0,y,viewport.w,78},{15,22,32,246})
 	c->text(metrics,12,y+6,14,{232,240,253,255},viewport.w-24)

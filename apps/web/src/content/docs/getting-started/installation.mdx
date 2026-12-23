@@ -18,10 +18,21 @@ CNC uses **Odin `dev-2026-12`**, **Moon `2.6.6`**, **SDL3**, and **SDL3_ttf**. K
 brew install sdl3 sdl3_ttf
 ```
 
-## 3. Run the apps
+## 3. Open Workbench
+
+From the repository root, launch the macOS preview and choose **Components**.
 
 ```sh
-# Run the interactive component catalog
+moon run workbench:run
+```
+
+For automatic rebuilds, use `tools/cnc dev`. See the [Workbench guide](/guides/macos/)
+for keyboard shortcuts, the inspector and screenshot replay.
+
+## 4. Run the other demos
+
+```sh
+# Inspect individual stories and actor events
 moon run storybook:run
 
 # Run the Margin manuscript reader
@@ -31,7 +42,7 @@ moon run margin:run
 moon run demo:run
 ```
 
-## 4. Scaffold a new project with `cnc create`
+## 5. Scaffold a new project with `cnc create`
 
 ```sh
 moon run cli:build

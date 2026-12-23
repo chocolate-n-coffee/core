@@ -2,6 +2,7 @@ package cnc_app
 
 import "base:runtime"
 import "core:time"
+import "core:strings"
 import state "cnc:cnc_state"
 import ui "cnc:cnc_ui"
 
@@ -63,4 +64,30 @@ send_after :: proc(host: ^ui.Surface, delay: time.Duration, ref: state.Ref($M), 
 		})
 	if timer == 0 { free(job, runtime.heap_allocator()) }
 	return timer
+}
+
+// The worker owns a copy of the URL. Map a response on the worker thread.
+// Copy bytes retained in a message. Disposal runs after delivery or shutdown.
+HTTP_Job :: struct($M:typeid) {
+	url: string,
+	limit, timeout_ms: int,
+	map_response: proc(HTTP_Response) -> M,
+	dispose: proc(M),
+}
+
+http_get_async :: proc(host: ^ui.Surface, ref: state.Ref($M), url: string,
+	map_response: proc(HTTP_Response) -> M, dispose: proc(M) = nil,
+	limit := 1024*1024, timeout_ms := 10000) -> bool {
+	if map_response == nil { return false }
+	job := HTTP_Job(M){strings.clone(url,runtime.heap_allocator()),limit,timeout_ms,map_response,dispose}
+	started := worker(host,ref,job,proc(j: HTTP_Job(M)) -> Maybe(M) {
+		response := http_get(j.url,j.limit,j.timeout_ms)
+		defer delete(response.body)
+		return j.map_response(response)
+	},proc(j: HTTP_Job(M),result: Maybe(M)) {
+		delete(j.url,runtime.heap_allocator())
+		if msg,ok := result.?; ok && j.dispose!=nil { j.dispose(msg) }
+	})
+	if !started { delete(job.url,runtime.heap_allocator()) }
+	return started
 }
