@@ -1,0 +1,76 @@
+#+build js
+package browser
+
+import app "cnc:application"
+import core "cnc:cnc_core"
+import theme "cnc:cnc_theme"
+
+foreign import browser "cnc"
+@(default_calling_convention="c")
+foreign browser {
+	box :: proc(x,y,w,h,radius,stroke: f32,rgba: u32) ---
+	clip :: proc(x,y,w,h: f32) ---
+	label :: proc(ptr: rawptr,n: int,x,y,size,width,height: f32,rgba: u32,wrap,paint: bool) -> f32 ---
+	edit :: proc(enabled: bool) ---
+	caret :: proc(x,y: f32) ---
+	effect :: proc(command: int) ---
+}
+
+canvas :: proc() -> app.Canvas {
+	return {
+		scale=1,
+		fill=proc(_: ^app.Canvas,r: core.Rect,c: theme.Color) { box(r.x,r.y,r.w,r.h,0,0,transmute(u32)c) },
+		fill_rounded=proc(_: ^app.Canvas,r: core.Rect,d: f32,c: theme.Color) { box(r.x,r.y,r.w,r.h,d,0,transmute(u32)c) },
+		stroke_rect=proc(_: ^app.Canvas,r: core.Rect,d: f32,c: theme.Color) { box(r.x,r.y,r.w,r.h,0,d,transmute(u32)c) },
+		set_clip=proc(_: ^app.Canvas,r: core.Rect) { clip(r.x,r.y,r.w,r.h) },
+		clear_clip=proc(_: ^app.Canvas) { clip(0,0,-1,-1) },
+		text_width=proc(_: ^app.Canvas,s: string,size: f32,_: core.Typeface) -> f32 {
+			return label(raw_data(s),len(s),0,0,size,0,0,0,false,false)
+		},
+		line_height=proc(_: ^app.Canvas,size: f32,_: core.Typeface) -> f32 { return size*1.3 },
+		text=proc(_: ^app.Canvas,s: string,x,y,size: f32,c: theme.Color,w: f32,_: core.Typeface) {
+			_ = label(raw_data(s),len(s),x,y,size,w,1e6,transmute(u32)c,false,true)
+		},
+		measure_wrapped=proc(_: ^app.Canvas,s: string,size,w: f32,_: core.Typeface) -> core.Size {
+			return {w,label(raw_data(s),len(s),0,0,size,w,0,0,true,false)}
+		},
+		draw_wrapped=proc(_: ^app.Canvas,s: string,r: core.Rect,size: f32,c: theme.Color,_: core.Typeface) {
+			_ = label(raw_data(s),len(s),r.x,r.y,size,r.w,r.h,transmute(u32)c,true,true)
+		},
+	}
+}
+
+buffer: [8192]byte
+
+services :: proc() -> app.Services {
+	return {
+		set_text_input=proc(_: ^app.Services,enabled: bool) -> bool { edit(enabled); return true },
+		set_text_area=proc(_: ^app.Services,r: core.Rect) -> bool { caret(r.x,r.y); return true },
+	}
+}
+
+@(export)
+input_buffer :: proc "c" () -> rawptr { return &buffer[0] }
+
+input_text :: proc(n: int) -> string { return string(buffer[:clamp(n,0,len(buffer))]) }
+
+dispatch :: proc(session: ^app.Session($M),kind: int,x,y,dy: f32,key,mods,n: int) -> bool {
+	if kind<0 || kind>11 || key<0 || key>int(core.Key.Z) { return false }
+	e := core.Native_Event{kind=core.Native_Event_Kind(kind),x=x,y=y,dy=dy,key=core.Key(key),
+		button=.Right if mods&8!=0 else .Left,text=input_text(n)}
+	if mods&1!=0 { e.modifiers |= {.Shift} }
+	if mods&2!=0 { e.modifiers |= {.Super,.Control} }
+	if mods&4!=0 { e.buttons |= {.Left} }
+	if app.native_session(session,e) { return true }
+	input := core.Input{x=x,y=y,wheel=dy,key=e.key,shift=mods&1!=0}
+	#partial switch e.kind {
+	case .Pointer_Down: input.kind = .Down
+	case .Pointer_Up: input.kind = .Up
+	case .Pointer_Move: input.kind = .Move
+	case .Pointer_Leave: input.kind = .Leave
+	case .Scroll: input.kind = .Wheel
+	case .Key_Down: input.kind = .Key
+	case: return false
+	}
+	return app.input_session(session,input)
+}

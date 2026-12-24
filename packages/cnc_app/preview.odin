@@ -9,28 +9,21 @@ import app "cnc:application"
 import core "cnc:cnc_core"
 import state "cnc:cnc_state"
 import theme "cnc:cnc_theme"
-import sdl "vendor:sdl3"
 import ui "cnc:cnc_ui"
 
 // Replays a sequence in an isolated actor. No native callbacks or effects run.
 preview :: proc(spec: Application($S,$M,$C), steps: []string) -> bool {
-	image := sdl.CreateSurface(1080, 720, .RGBA8888)
-	if image == nil { return false }
-	defer sdl.DestroySurface(image)
-	renderer := sdl.CreateSoftwareRenderer(image)
-	if renderer == nil { return false }
-	defer sdl.DestroyRenderer(renderer)
-	backend: ui.Canvas
-	if !ui.init_canvas(&backend, renderer, spec.secondary_font) { return false }
-	defer ui.destroy_canvas(&backend)
+	target: ui.Offscreen
+	if !ui.init_offscreen(&target, 1080, 720, spec.secondary_font) { return false }
+	defer ui.destroy_offscreen(&target)
 	rt: state.Runtime
 	defer state.shutdown(&rt)
 	actor: state.Actor(S,M,C)
 	ref := state.start(&rt, &actor, spec.initial, {transition = spec.update})
 	if ref.id == 0 { return false }
 	session: app.Session(M)
-	canvas := desktop_canvas()
-	canvas.user = &backend
+	canvas := ui.desktop_canvas()
+	ui.bind_canvas(&canvas, &target.canvas)
 	app.init_session(&session, ref, spec.preset, canvas, {
 		set_text_input = proc(_: ^app.Services, _: bool) -> bool { return true },
 		set_text_area = proc(_: ^app.Services, _: core.Rect) -> bool { return true },
@@ -41,7 +34,7 @@ preview :: proc(spec: Application($S,$M,$C), steps: []string) -> bool {
 	session.clock.reduced_motion = spec.reduced_motion
 	for i := 0; i <= len(steps); i += 1 {
 		app.draw_session(&session, actor.snapshot, spec.view, tokens, {0,0,1080,720})
-		sdl.RenderPresent(renderer)
+		if !ui.present_offscreen(&target) { return false }
 		if i == len(steps) { break }
 		step := steps[i]
 		switch {
@@ -50,7 +43,7 @@ preview :: proc(spec: Application($S,$M,$C), steps: []string) -> bool {
 			if !ok || ms > max(u64)-session.clock.now_ms { return false }
 			session.clock.now_ms += ms
 		case step == "screenshot":
-			if !sdl.SavePNG(image, "build/preview.png") { return false }
+			if !ui.save_offscreen(&target, "build/preview.png") { return false }
 		case: if err := dispatch_step(&session,step); err!="" { fmt.eprintln(err); return false }
 		}
 	}
@@ -86,7 +79,7 @@ debug_overlay :: proc(desktop: ^Desktop($S,$M,$C), canvas: ^ui.Canvas, viewport:
 	}
 	health := stats(&desktop.scheduler)
 	metrics := fmt.aprintf("F12    %d nodes    %d controls    %d batches    layout %d µs    paint %d µs    retained %d/%d    reused layout %d paint %d    p99 %d µs    slow %d/%d",
-		p.nodes,p.controls,len(canvas.gpu.batches),i64(p.layout_ns)/1000,i64(p.paint_ns)/1000,
+		p.nodes,p.controls,ui.canvas_batch_count(canvas),i64(p.layout_ns)/1000,i64(p.paint_ns)/1000,
 		p.retained_hits,p.retained_misses,p.layout_reused,p.paint_reused,health.p99_ns/1000,health.over_budget,health.samples,allocator=alloc)
 	y := max(0,viewport.h-78)
 	c->fill({0,y,viewport.w,78},{15,22,32,246})

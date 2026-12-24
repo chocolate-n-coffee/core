@@ -1,5 +1,5 @@
 ---
-title: CLI & SDL3 Setup
+title: CLI setup
 description: Generate standalone CNC workspaces with cnc create and detect OS-specific SDL3 dependencies automatically.
 ---
 
@@ -19,11 +19,10 @@ Running `cnc create` without arguments in an interactive terminal prompts for th
 
 ## Automatic SDL3 detection (`sdl3_setup.odin`)
 
-After scaffolding the project folder, `cnc create` runs `check_sdl3_setup()` to detect whether SDL3 is already available on your OS:
+On macOS, generated projects use AppKit and skip SDL setup. On Linux and Windows, `cnc create` runs `check_sdl3_setup()` to detect whether SDL3 is already available on your OS:
 
 | OS | Detection probes | Interactive / printed options |
 | --- | --- | --- |
-| **macOS** | `pkg-config --exists sdl3`, `brew --prefix sdl3`, standard `/opt/homebrew` &amp; `/usr/local` dylibs, `SDL3.framework` | `brew install sdl3`, official `.dmg`, CMake build |
 | **Linux** | `pkg-config --exists sdl3`, `/usr/lib/**/libSDL3.so`, `/usr/local/lib*/libSDL3.so` | Detected distro manager (`apt-get`, `pacman`, `dnf`, `zypper`) + CMake |
 | **Windows** | `SDL3.dll` on `PATH` or `%ODIN_ROOT%\vendor\sdl3\SDL3.dll` | Copy from `vendor\sdl3`, official `.zip`, `vcpkg` |
 

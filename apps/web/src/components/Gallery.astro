@@ -3,6 +3,7 @@ import samples from '../gallery.json';
 const sorted = [...samples].sort((a,b)=>a.name.localeCompare(b.name));
 ---
 <p>Browse {sorted.length} native examples. Each page includes light and dark captures, the Odin source and its API. Try them in <a href="/guides/macos/#open-the-native-gallery">Workbench</a>.</p>
+<p><a href="/playground/">Open interactive playground →</a></p>
 <div class="catalog not-content">
   <input type="search" placeholder="Find a component or API…" aria-label="Find a component"/>
   <p aria-live="polite">{sorted.length} components</p>

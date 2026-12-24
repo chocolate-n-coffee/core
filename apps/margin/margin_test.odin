@@ -5,7 +5,7 @@ import "core:time"
 import state "cnc:cnc_state"
 import app "cnc:cnc_app"
 import ui "cnc:cnc_ui"
-import sdl "vendor:sdl3"
+import core "cnc:cnc_core"
 
 when #config(CNC_MARGIN_SMOKE, false) {
 	Margin_Probe :: struct {
@@ -39,17 +39,17 @@ when #config(CNC_MARGIN_SMOKE, false) {
 			if probe.restored { ui.close_surface(host); return }
 			if !probe.started {
 				probe.started = true
-				for key in ([6]sdl.Keycode{sdl.K_TAB, sdl.K_RETURN, sdl.K_TAB, sdl.K_TAB, sdl.K_TAB, sdl.K_RIGHT}) {
-					push_key(host, key)
+				for key in ([6]core.Key{.Tab, .Enter, .Tab, .Tab, .Tab, .Right}) {
+					ui.test_key(host, key)
 				}
 			} else if probe.notebook && !probe.resized {
-				probe.resized = sdl.SetWindowSize(host.window, 610, 540)
+				probe.resized = ui.test_resize(host, 610, 540)
 			} else if probe.resized && !probe.opened {
 				for node in nodes {
 					if node.focused && node.label == "Details" {
 						probe.opened = true
-						push_key(host, sdl.K_RETURN)
-						push_key(host, sdl.K_LEFT)
+						ui.test_key(host, .Enter)
+						ui.test_key(host, .Left)
 					}
 				}
 			}
@@ -59,11 +59,5 @@ when #config(CNC_MARGIN_SMOKE, false) {
 		testing.expect(t, probe.notebook)
 		testing.expect(t, probe.resized)
 		testing.expect(t, probe.restored)
-	}
-
-	push_key :: proc(host: ^ui.Surface, key: sdl.Keycode) {
-		event: sdl.Event
-		event.key = {commonEvent = {type = .KEY_DOWN}, windowID = sdl.WindowID(host.id), key = key}
-		_ = sdl.PushEvent(&event)
 	}
 }

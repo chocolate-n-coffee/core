@@ -4,7 +4,6 @@ import "core:testing"
 import "core:time"
 import state "cnc:cnc_state"
 import ui "cnc:cnc_ui"
-import sdl "vendor:sdl3"
 
 when #config(CNC_APP_SMOKE, false) {
 	Smoke_Message :: union {string, int, bool}
@@ -48,18 +47,11 @@ when #config(CNC_APP_SMOKE, false) {
 					if after.timer_ok { probe.result_ok = after.text_ok && after.result_ok }
 				}, user)
 				_ = ui.schedule_surface_timer(host, 30 * time.Millisecond, proc(host: ^ui.Surface, _: rawptr) {
-					event: sdl.Event
-					event.key = {commonEvent = {type = .KEY_DOWN}, windowID = sdl.WindowID(host.id), key = sdl.K_TAB}
-					_ = sdl.PushEvent(&event)
+					ui.test_key(host,.Tab)
 				})
 				_ = ui.schedule_surface_timer(host, 90 * time.Millisecond, proc(host: ^ui.Surface, data: rawptr) {
 					probe := cast(^Smoke_Probe)data
-					probe.text_input_active = sdl.TextInputActive(host.window)
-					event: sdl.Event
-					event.edit = {commonEvent = {type = .TEXT_EDITING}, windowID = sdl.WindowID(host.id), text = "é", start = 0}
-					_ = sdl.PushEvent(&event)
-					event.text = {commonEvent = {type = .TEXT_INPUT}, windowID = sdl.WindowID(host.id), text = "Café"}
-					_ = sdl.PushEvent(&event)
+					probe.text_input_active = ui.test_text(host)
 				}, user)
 				_ = ui.schedule_surface_timer(host, 2 * time.Second, proc(host: ^ui.Surface, _: rawptr) { ui.close_surface(host) })
 			},

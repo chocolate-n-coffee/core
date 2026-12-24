@@ -82,7 +82,7 @@ cnc bundle
 cnc bundle --app margin
 ```
 
-The CLI copies Homebrew libraries into the app, rewrites install names and
-verifies code signatures. It uses ad hoc signing by default. Set
+The default AppKit build links Apple frameworks directly. The CLI checks
+dependencies and verifies code signatures. It uses ad hoc signing by default. Set
 `CNC_SIGN_IDENTITY` and `CNC_BUNDLE_ID` for your own signing configuration.
 Review third-party licenses, minimum macOS and notarization before distribution.

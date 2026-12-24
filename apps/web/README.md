@@ -34,3 +34,15 @@ in `docs/COMPONENTS.md` and signatures in the Odin source. Each example is
 rendered in both themes using the software canvas. The export also regenerates Starlight pages under `src/content/docs/components/` except for the hand-written Button and Tabs guides. Edit `scripts/pages.mjs` for shared page structure. Review `src/gallery.json`
 and `public/gallery/` together. For interactive desktop controls launch
 `moon run workbench:run` and click **Components**.
+
+## Interactive examples
+
+Open `/playground/` or any component page. The checked-in `public/cnc.wasm`
+runs the same example views and actor transitions as Workbench. The controls
+change parameters in compiled examples. The source panel is read-only.
+
+Run `sh tools/build_web.sh` from the repository root after changing the
+shared views, application code or browser adapter. Use Odin dev-2026-12 and
+`wasm-ld` from LLVM or Rust. Then rebuild the site. With Playwright Core and
+Chromium available, run `node tools/verify_web.cjs`. Set `CHROMIUM` to override
+the browser executable. The test intercepts all requests with local files.

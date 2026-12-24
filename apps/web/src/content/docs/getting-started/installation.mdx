@@ -1,21 +1,21 @@
 ---
 title: Installation
-description: Set up Odin, Moonrepo, and SDL3 and SDL3_ttf on macOS to build and run CNC apps.
+description: Set up Odin, Moonrepo and Xcode command line tools on macOS to build and run CNC apps.
 ---
 
 This preview targets macOS with Metal. Install Xcode command line tools and Python 3.9+ for the [desktop CLI](/guides/macos/).
 
-CNC uses **Odin `dev-2026-12`**, **Moon `2.6.6`**, **SDL3**, and **SDL3_ttf**. Keep `odin` and `moon` on your `PATH`.
+CNC uses **Odin `dev-2026-12`** and **Moon `2.6.6`**. Keep `odin` and `moon` on your `PATH`.
 
 ## 1. Install toolchain
 
 - **Odin:** [dev-2026-12 release](https://github.com/odin-lang/Odin/releases/tag/dev-2026-12) (can also be managed via `proto`).
 - **Moonrepo:** [Moon 2.6.6](https://moonrepo.dev/docs/install) (version pinned in `.prototools`).
 
-## 2. Install SDL3 and SDL3_ttf
+## 2. Check the native compiler
 
 ```sh
-brew install sdl3 sdl3_ttf
+xcrun --find clang
 ```
 
 ## 3. Open Workbench

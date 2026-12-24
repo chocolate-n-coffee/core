@@ -1,0 +1,87 @@
+package cnc_ui
+
+import "core:testing"
+
+@(test)
+draw_offscreen :: proc(t: ^testing.T) {
+	target: Offscreen
+	if !testing.expect(t,init_offscreen(&target,320,160,nil)) { return }
+	defer destroy_offscreen(&target)
+	c := &target.canvas
+	testing.expect(t,text_width(c,"Café",16)>0)
+	testing.expect(t,measure_wrapped(c,"a long line that should wrap",16,42).h>line_height(c,16))
+	fill(c,{0,0,320,160},rgb(100,50,0))
+	text(c,"Café",8,8,16,rgb(255,255,255))
+	testing.expect(t,present_offscreen(&target))
+}
+
+when #config(CNC_GPU_SMOKE,false) {
+	foreign {
+		cnc_test_pixels :: proc() -> bool ---
+		cnc_test_label_reuse :: proc(canvas: rawptr) -> bool ---
+	}
+
+	@(test)
+	label_textures_follow_visible_content :: proc(t: ^testing.T) {
+		canvas: Canvas
+		if !testing.expect(t,init_canvas(&canvas,nil)) { return }
+		defer destroy_canvas(&canvas)
+		testing.expect(t,cnc_test_label_reuse(canvas.handle))
+	}
+
+	// A zero-delay timer scheduled by another timer runs on the next pass.
+	// It must run before the first GPU paint, even on a fast display.
+	@(test)
+	pending_drawable_allows_resize_and_close :: proc(t: ^testing.T) {
+		Probe :: struct {
+			host: ^Surface,
+			cancel, pending, resized: bool,
+			frames: int,
+		}
+		for cancel in ([2]bool{false,true}) {
+			probe := Probe{cancel=cancel}
+			ok := run_surface({title="Pending drawable",width=320,height=160,gpu=true,user=&probe,
+				ready=proc(user: rawptr,h: ^Surface) {
+					(cast(^Probe)user).host=h
+					_ = schedule_surface_timer(h,0,proc(host: ^Surface,data: rawptr) {
+						_ = schedule_surface_timer(host,0,proc(window: ^Surface,ptr: rawptr) {
+							p := cast(^Probe)ptr
+							p.pending = window.canvas.waiting && window.canvas.frame==0
+							if p.cancel { close_surface(window); return }
+							_ = test_resize(window,400,220)
+							for _ in 0..<8 { request_redraw(window) }
+						},data)
+					},user)
+				},
+				frame=proc(user: rawptr,c: ^Canvas,r: Rect) {
+					p := cast(^Probe)user
+					p.frames += 1
+					p.resized = c.metal && c.frame==1 && r.w==400 && r.h==220
+					fill(c,r,rgb(180,50,12))
+					close_surface(p.host)
+				}})
+			testing.expect(t,ok && probe.pending)
+			testing.expect_value(t,probe.frames,0 if cancel else 1)
+			if !cancel { testing.expect(t,probe.resized) }
+		}
+	}
+
+	@(test)
+	adaptive_window_promotes :: proc(t: ^testing.T) {
+		Probe :: struct {host: ^Surface, draws: int, snapshot,metal: bool}
+		probe: Probe
+		ok := run_surface({title="Adaptive",width=320,height=160,gpu=true,adaptive=true,user=&probe,
+			ready=proc(user: rawptr,h: ^Surface) { (cast(^Probe)user).host=h },
+			frame=proc(user: rawptr,c: ^Canvas,r: Rect) {
+				p := cast(^Probe)user
+				p.draws += 1
+				if p.draws==1 { p.snapshot = !c.metal }
+				p.metal ||= c.metal
+				fill(c,r,rgb(180,50,12))
+				text(c,"Café",5,4,18,rgb(255,255,255))
+				if p.metal || p.draws>15 { close_surface(p.host) } else { request_redraw(p.host) }
+			}})
+		testing.expect(t,ok && probe.snapshot && probe.metal)
+		testing.expect(t,cnc_test_pixels())
+	}
+}

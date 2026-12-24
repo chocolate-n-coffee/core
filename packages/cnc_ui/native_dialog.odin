@@ -5,32 +5,6 @@ import "core:c"
 import "core:strings"
 import sdl "vendor:sdl3"
 
-File_Dialog_Kind :: enum { Open_File, Save_File, Open_Folder }
-File_Dialog_Status :: enum { Selected, Canceled, Failed }
-File_Dialog_Filter :: struct {
-	name: string,
-	// File extensions separated by semicolons, or "*" for all files.
-	pattern: string,
-}
-
-File_Dialog_Options :: struct {
-	kind: File_Dialog_Kind,
-	filters: []File_Dialog_Filter,
-	location: string,
-	// Allows multiple selections when opening files or folders.
-	multiple: bool,
-}
-
-File_Dialog_Result :: struct {
-	status: File_Dialog_Status,
-	paths: []string,
-	// -1 when the platform does not report a selected filter.
-	filter_index: int,
-	error: string,
-}
-
-File_Dialog_Done :: #type proc(host: ^Surface, data: rawptr, result: File_Dialog_Result)
-
 @(private)
 File_Dialog_Request :: struct {
 	mailbox: Surface_Mailbox,

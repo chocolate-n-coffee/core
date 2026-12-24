@@ -5,7 +5,7 @@ description: Apply light, dark, or system themes and customize a CNC subtree.
 
 The `cnc_theme` package defines semantic colors, spacing, radii, typography,
 and layout metrics. Set `Application.mode` to `.Light`, `.Dark`, or `.System`.
-System mode updates when SDL3 reports a change in OS appearance.
+System mode updates when the host reports a change in OS appearance.
 
 ## Scope a theme to a panel
 
@@ -40,9 +40,10 @@ tokens.components.dialog = 480
 
 The supported desktop preview is macOS. In `.Automatic` mode a small window
 without an animation callback can start with a software snapshot presented
-by Core Animation. Rapid redraws or a larger window promote it to SDL GPU.
+by Core Animation. Rapid redraws or a larger window promote it to Metal.
 Set `render_mode = .GPU` to start on the GPU immediately.
 
-SDL3_ttf measures and shapes text. The shader assets support Metal on macOS
-and Vulkan through SPIR-V. Windows and Linux runtime validation is pending.
+The macOS adapter uses Core Text for both render paths. The browser adapter
+runs the Workbench examples through WebAssembly and Canvas 2D. The SDL3
+adapter remains available for comparison and for Windows and Linux. Windows and Linux runtime validation is pending.
 Layout, actor and theme tests can run without linking SDL.

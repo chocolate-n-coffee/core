@@ -2,7 +2,6 @@ package cnc_app
 
 import "core:os"
 
-import sdl "vendor:sdl3"
 import application "cnc:application"
 import core "cnc:cnc_core"
 import state "cnc:cnc_state"
@@ -59,7 +58,7 @@ Desktop :: struct($S, $M, $C: typeid) {
 	pending: ui.Surface_Timer_ID,
 	scheduler: Scheduler,
 	live: Live,
-	tray: ^sdl.Tray,
+	tray: ui.Tray,
 	menu: rawptr,
 	debug: bool,
 	pointer_x, pointer_y: f32,
@@ -80,7 +79,7 @@ run :: proc(spec: Application($S, $M, $C)) -> bool {
 			if current.app.effect != nil { current.app.effect(current.app.user, current.host, ref, command) }
 		}}
 	if state.start(&desktop.runtime, &desktop.actor, desktop.app.initial, machine).id == 0 { return false }
-	application.init_session(&desktop.session, desktop.actor.ref, spec.preset, desktop_canvas(), desktop_services())
+	application.init_session(&desktop.session, desktop.actor.ref, spec.preset, ui.desktop_canvas(), ui.desktop_services())
 	defer application.destroy_session(&desktop.session)
 	return ui.run_surface({
 		title = spec.title, secondary_font = spec.secondary_font, minimum = spec.minimum,
@@ -93,9 +92,9 @@ run :: proc(spec: Application($S, $M, $C)) -> bool {
 			when ODIN_OS == .Darwin {
 				configure_window(host, current.app.window_name, current.app.transparent_titlebar)
 				if current.app.view_menu { current.menu = install_view_menu() }
-				if current.app.tray { current.tray = install_tray(host, current.app.title) }
+				if current.app.tray { current.tray = ui.install_tray(host, current.app.title) }
 			}
-			current.start = sdl.GetTicks()
+			current.start = ui.ticks_ms()
 			when #config(CNC_DEV,false) { live_poll(current) }
 			current.session.services.user = host
 			if current.app.ready != nil { current.app.ready(current.app.user, host, &current.actor) }
@@ -103,19 +102,19 @@ run :: proc(spec: Application($S, $M, $C)) -> bool {
 		stopping = proc(user: rawptr, host: ^ui.Surface) {
 			current := cast(^Desktop(S, M, C))user
 			if current.panel_host != nil { ui.close_surface(current.panel_host) }
-			if current.tray != nil { sdl.DestroyTray(current.tray) }
+			ui.destroy_tray(&current.tray)
 			when ODIN_OS == .Darwin { remove_view_menu(current.menu) }
 		},
 		frame = proc(user: rawptr, canvas: ^ui.Canvas, viewport: core.Rect) {
 			current := cast(^Desktop(S, M, C))user
-			start := sdl.GetTicksNS()
-			bind_gpu_canvas(&current.session.canvas, canvas)
+			start := ui.ticks_ns()
+			ui.bind_canvas(&current.session.canvas, canvas)
 			app := &current.app
 			dark := app.mode == .Dark || (app.mode == .System && ui.surface_system_theme() == .Dark)
 			tokens := theme.resolve(app.mode, dark)
 			if custom, ok := (app.dark if dark else app.light).?; ok { tokens = custom }
 			current.tokens = tokens
-			current.session.clock = {sdl.GetTicks() - current.start, app.reduced_motion}
+			current.session.clock = {ui.ticks_ms() - current.start, app.reduced_motion}
 			when ODIN_OS == .Darwin { current.session.clock.reduced_motion ||= reduce_motion() }
 			application.draw_session(&current.session, current.actor.snapshot, app.view, tokens, viewport)
 			when ODIN_OS == .Darwin {
@@ -141,7 +140,7 @@ run :: proc(spec: Application($S, $M, $C)) -> bool {
 		native = proc(user: rawptr, host: ^ui.Surface, event: ui.Native_Event) -> bool {
 			current := cast(^Desktop(S, M, C))user
 			when #config(CNC_DEV, false) {
-				if event.kind == .Key_Down && !event.repeat && event.keycode == u32(sdl.K_F12) {
+				if event.kind == .Key_Down && !event.repeat && event.keycode == ui.KEY_F12 {
 					current.debug = !current.debug
 					return true
 				}
@@ -170,7 +169,7 @@ sync_panel :: proc(d: ^Desktop($S,$M,$C)) {
 		return
 	}
 	if d.panel_host != nil { ui.request_redraw(d.panel_host); return }
-	application.init_session(&d.panel_session,d.actor.ref,d.app.preset,desktop_canvas(),desktop_services())
+	application.init_session(&d.panel_session,d.actor.ref,d.app.preset,ui.desktop_canvas(),ui.desktop_services())
 	d.panel_host = ui.open_surface(d.host,{
 		title = panel.title, width = 360, height = 480, minimum = {280,300},
 		gpu = true, adaptive = d.app.render_mode == .Automatic, user = d, secondary_font = d.app.secondary_font,
@@ -181,7 +180,7 @@ sync_panel :: proc(d: ^Desktop($S,$M,$C)) {
 		frame = proc(user: rawptr, canvas: ^ui.Canvas, bounds: core.Rect) {
 			current := cast(^Desktop(S,M,C))user
 			s := &current.panel_session
-			bind_gpu_canvas(&s.canvas, canvas)
+			ui.bind_canvas(&s.canvas, canvas)
 			s.clock = current.session.clock
 			application.draw_session(s,current.actor.snapshot,current.app.panel.view,current.tokens,bounds)
 			when ODIN_OS == .Darwin {

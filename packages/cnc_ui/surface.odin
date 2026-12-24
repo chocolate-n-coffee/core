@@ -1,29 +1,11 @@
 package cnc_ui
 
 import "base:runtime"
+import "core:fmt"
 import "core:c"
 import "core:math"
 import core "cnc:cnc_core"
 import sdl "vendor:sdl3"
-
-Surface_App :: struct {
-	title: cstring,
-	secondary_font: []byte,
-	width, height: c.int,
-	minimum: core.Size,
-	user: rawptr,
-	frame: proc(user: rawptr, canvas: ^Canvas, viewport: Rect),
-	input: proc(user: rawptr, event: core.Input) -> bool,
-	gpu: bool,
-	adaptive, animated: bool,
-	// Return true to handle the event and request a redraw. False allows
-	// a matching legacy input or the default action on Close_Requested.
-	native: proc(user: rawptr, host: ^Surface, event: Native_Event) -> bool,
-	ready: proc(user: rawptr, host: ^Surface),
-	// Called on the UI thread with the window still alive. Work delivery
-	// for this window ends before stopping is called.
-	stopping: proc(user: rawptr, host: ^Surface),
-}
 
 Surface :: struct {
 	app: Surface_App,
@@ -38,22 +20,6 @@ Surface :: struct {
 	drag_region: Rect,
 	ime_cursor: f32,
 	buttons: core.Mouse_Buttons,
-}
-
-@(private)
-Surface_Loop :: struct {
-	windows: [dynamic]^Surface,
-	queue: ^Surface_Queue,
-	timers: [dynamic]Surface_Timer,
-	next_timer: Surface_Timer_ID,
-	busy, stopping: bool,
-}
-
-@(private)
-surface_loop_running: bool
-
-run_surface :: proc(app: Surface_App) -> bool {
-	return run_surfaces({app})
 }
 
 // Runs the windows together on the SDL main thread until the last window
@@ -74,7 +40,7 @@ run_surfaces :: proc(apps: []Surface_App) -> bool {
 	wake_event := sdl.RegisterEvents(1)
 	if wake_event == 0 || wake_event == max(u32) { return sdl_error("Register surface wake event") }
 	queue := new(Surface_Queue, runtime.heap_allocator())
-	queue^ = {wake_event = sdl.EventType(wake_event), refs = 1,
+	queue^ = {wake_event = u32(wake_event), refs = 1,
 		windows = make(map[core.Window_ID]bool, runtime.heap_allocator()),
 		items = make([dynamic]Surface_Post, 0, 0, runtime.heap_allocator())}
 	loop := Surface_Loop{queue = queue, busy = true}
@@ -131,24 +97,6 @@ run_surfaces :: proc(apps: []Surface_App) -> bool {
 	}
 }
 
-// Open another window in the same event loop. Call from a UI callback.
-// The returned pointer is valid through the new window's stopping callback.
-open_surface :: proc(host: ^Surface, app: Surface_App) -> ^Surface {
-	if host == nil || host.closing || host.loop.stopping { return nil }
-	return create_surface(host.loop, app)
-}
-
-// Request closure after the current callback returns.
-close_surface :: proc(host: ^Surface) {
-	if host != nil { host.closing = true }
-}
-
-// Coalesce redraws until the next event-loop pass. Call on the UI thread.
-// For a worker, post a callback via a Surface_Mailbox.
-request_redraw :: proc(host: ^Surface) {
-	if host != nil && !host.closing { host.dirty = true }
-}
-
 @(private)
 create_surface :: proc(loop: ^Surface_Loop, app: Surface_App) -> ^Surface {
 	if app.frame == nil { return nil }
@@ -200,14 +148,6 @@ destroy_surface_at :: proc(loop: ^Surface_Loop, index: int) {
 	if surface.renderer != nil { sdl.DestroyRenderer(surface.renderer) }
 	sdl.DestroyWindow(surface.window)
 	free(surface)
-}
-
-@(private)
-find_surface :: proc(loop: ^Surface_Loop, id: core.Window_ID) -> ^Surface {
-	for surface in loop.windows {
-		if surface.id == id && !surface.closing { return surface }
-	}
-	return nil
 }
 
 // Returns the ratio of framebuffer pixels to one logical drawing unit.
@@ -288,4 +228,16 @@ set_drag_region :: proc(host: ^Surface, region: Rect) -> bool {
 		if core.contains(current.drag_region,f32(point.x)*scale,f32(point.y)*scale) { return .DRAGGABLE }
 		return .NORMAL
 	},host)
+}
+
+sdl_error :: proc(action: string) -> bool {
+	fmt.eprintf("cnc: %s: %s\n", action, sdl.GetError())
+	return false
+}
+
+@(private)
+wake_surface_loop :: proc(code: u32) -> bool {
+	event: sdl.Event
+	event.type = sdl.EventType(code)
+	return sdl.PushEvent(&event)
 }

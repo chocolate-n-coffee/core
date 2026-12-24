@@ -1,3 +1,4 @@
+#+build !js
 package navigation
 
 import "core:testing"

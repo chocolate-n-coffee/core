@@ -38,7 +38,7 @@ export default defineConfig({
         starlightLlmsTxt({
           projectName: 'CNC UI',
           description:
-            'CNC is a headless desktop UI widget toolkit, adaptive Scaffold layout engine, and XState-inspired actor runtime written in Odin with an isolated SDL3 host.',
+            'CNC is a headless desktop UI widget toolkit, adaptive Scaffold layout engine, and XState-inspired actor runtime written in Odin with AppKit and browser adapters.',
           promote: ['index*', 'getting-started/*', 'components/*'],
         }),
       ],
@@ -61,7 +61,7 @@ export default defineConfig({
         },
         {
           label: 'Components',
-          items: [{ autogenerate: { directory: 'components' } }],
+          items: [{ label: 'Playground', slug: 'playground' }, { autogenerate: { directory: 'components' } }],
         },
         {
           label: 'Guides & Tooling',
@@ -69,7 +69,7 @@ export default defineConfig({
             { label: 'Storybook & Margin', slug: 'guides/storybook' },
             { label: 'macOS Workbench', slug: 'guides/macos' },
             { label: 'CNC logo', slug: 'brand' },
-            { label: 'CLI & SDL3 Setup', slug: 'guides/cli' },
+            { label: 'CLI setup', slug: 'guides/cli' },
           ],
         },
       ],

@@ -2,7 +2,7 @@ package main
 
 import "core:fmt"
 import "core:strings"
-import app "cnc:cnc_app"
+import app "cnc:application"
 import core "cnc:cnc_core"
 import theme "cnc:cnc_theme"
 

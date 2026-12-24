@@ -1,9 +1,7 @@
 package cnc_ui
 
-import "core:fmt"
 import "core:math"
 import core "cnc:cnc_core"
-import sdl "vendor:sdl3"
 
 App :: struct {
 	title: cstring,
@@ -82,11 +80,6 @@ run :: proc(app: App) -> bool {
 			return false
 		},
 	})
-}
-
-sdl_error :: proc(action: string) -> bool {
-	fmt.eprintf("cnc: %s: %s\n", action, sdl.GetError())
-	return false
 }
 
 handle_key :: proc(state: ^Workspace, key: core.Key) -> bool {

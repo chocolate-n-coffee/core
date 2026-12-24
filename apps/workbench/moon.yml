@@ -1,12 +1,12 @@
 tasks:
   build:
     command: ../../tools/with-odin
-    args: [odin, build, ., "-collection:cnc=../../packages", "-out:../../build/workbench"]
+    args: [python3, ../../packages/platform/macos/build.py, build, ., "-out:../../build/workbench"]
     options:
       cache: false
   run:
     command: ../../tools/with-odin
-    args: [odin, run, ., "-collection:cnc=../../packages", "-out:../../build/workbench", "-define:CNC_DEV=true"]
+    args: [python3, ../../packages/platform/macos/build.py, run, ., "-out:../../build/workbench", "-define:CNC_DEV=true"]
     options:
       cache: false
       runInCI: false

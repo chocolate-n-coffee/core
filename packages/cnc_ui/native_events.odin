@@ -3,10 +3,6 @@ package cnc_ui
 import core "cnc:cnc_core"
 import sdl "vendor:sdl3"
 
-Native_Event :: core.Native_Event
-Native_Event_Kind :: core.Native_Event_Kind
-System_Theme :: core.System_Theme
-
 @(private)
 dispatch_surface_event :: proc(loop: ^Surface_Loop, event: ^sdl.Event) -> bool {
 	#partial switch event.type {
@@ -179,32 +175,6 @@ surface_modifiers :: proc(modifiers: sdl.Keymod) -> (result: core.Modifiers) {
 	if modifiers & sdl.KMOD_NUM != {} { result |= {.Num_Lock} }
 	if modifiers & sdl.KMOD_MODE != {} { result |= {.Alt_Graph} }
 	return
-}
-
-@(private)
-legacy_surface_input :: proc(event: Native_Event) -> Maybe(core.Input) {
-	input := core.Input{x = event.x, y = event.y}
-	#partial switch event.kind {
-	case .Pointer_Move:
-		input.kind = .Move
-	case .Pointer_Down, .Pointer_Up:
-		if event.button != .Left { return nil }
-		input.kind = .Down if event.kind == .Pointer_Down else .Up
-	case .Scroll:
-		input.kind = .Wheel
-		input.wheel = event.dy
-	case .Pointer_Leave, .Focus_Lost:
-		input.kind = .Leave
-	case .Key_Down:
-		if event.key == .None { return nil }
-		input.kind = .Key
-		input.key = event.key
-		input.shift = .Shift in event.modifiers
-		input.repeat = event.repeat
-	case:
-		return nil
-	}
-	return input
 }
 
 @(private)

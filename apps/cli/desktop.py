@@ -14,7 +14,14 @@ import time
 
 VERSION = sys.argv.pop(1)
 BUILD = Path("build")
-COLLECTION = "-collection:cnc=packages"
+DRIVER = Path("packages/platform/macos/build.py")
+NATIVE_MAC = sys.platform == "darwin" and DRIVER.exists() and os.getenv("CNC_BACKEND") != "sdl"
+
+
+def odin(command, project, *flags, **kwargs):
+    if NATIVE_MAC:
+        return run(sys.executable, DRIVER, command, project, *flags, **kwargs)
+    return run("odin", command, project, "-collection:cnc=packages", *flags, **kwargs)
 
 
 def run(*args, **kwargs):
@@ -24,7 +31,7 @@ def run(*args, **kwargs):
 def compile_app(name, development=False):
     target = BUILD / (name + ("-dev" if development else "-release"))
     flags = ["-define:CNC_DEV=true"] if development else ["-o:speed"]
-    run("odin", "build", "apps/" + name, COLLECTION, "-out:" + str(target), *flags,
+    odin("build", "apps/" + name, "-out:" + str(target), *flags,
         stdout=sys.stderr)
     return target
 
@@ -176,15 +183,17 @@ def test(native):
     projects = sorted({p.parent for root in ("packages", "apps") for p in Path(root).rglob("*_test.odin")})
     if not projects:
         print("No test packages found. Checking generated app.")
-        run("odin", "check", "apps/app", COLLECTION)
+        odin("check", "apps/app")
     for p in projects:
+        if p == Path("packages/platform/macos"):
+            continue
         if not native and p in (Path("apps/margin"), Path("apps/workbench")):
             continue
         flags = []
         smoke = {"margin": "MARGIN", "workbench": "WORKBENCH", "cnc_app": "APP", "cnc_ui": "GPU"}
         if native and p.name in smoke:
             flags = ["-define:ODIN_TEST_INLINE=true", "-define:CNC_" + smoke[p.name] + "_SMOKE=true"]
-        run("odin", "test", p, COLLECTION, "-out:build/test-" + p.name, *flags)
+        odin("test", p, "-out:build/test-" + p.name, *flags)
 
 
 def stop_child(process):
@@ -303,6 +312,10 @@ def main():
                 raise ValueError("Missing " + tool)
             print(tool, path)
         run("odin", "version")
+        if NATIVE_MAC:
+            run("clang", "--version")
+            print("macOS AppKit / Core Text / Metal")
+            return
         for lib in ("SDL3", "SDL3_ttf"):
             candidates = [Path(prefix) / "lib" / ("lib" + lib + ".dylib")
                           for prefix in ("/opt/homebrew", "/usr/local")]

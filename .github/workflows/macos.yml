@@ -8,9 +8,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Check package dependencies
+        run: python3 tools/verify_boundaries.py
       - name: Install desktop toolchain
         run: |
-          brew install sdl3 sdl3_ttf
           mkdir -p "$RUNNER_TEMP/odin"
           curl -fsSL https://github.com/odin-lang/Odin/releases/download/dev-2026-12/odin-macos-arm64-dev-2026-12.tar.gz | tar xz --strip-components=1 -C "$RUNNER_TEMP/odin"
           echo "$RUNNER_TEMP/odin" >> "$GITHUB_PATH"
@@ -26,7 +27,8 @@ jobs:
           build/measure --check-clock
           build/cnc test
           python3 tools/verify.py
-          odin build apps/workbench -collection:cnc=packages -define:CNC_DEV=true -out:build/gallery
+          python3 packages/platform/macos/build.py build apps/workbench -define:CNC_DEV=true -out:build/gallery
+          if otool -L build/gallery | grep -i SDL; then exit 1; fi
           python3 tools/verify_gallery.py
       - name: Verify local bundle
         run: build/cnc release

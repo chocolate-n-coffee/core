@@ -4,7 +4,6 @@ import "base:runtime"
 import "core:sync"
 import "core:thread"
 import core "cnc:cnc_core"
-import sdl "vendor:sdl3"
 
 // A callback running on the UI thread. Call request_redraw after changing
 // state used by the frame.
@@ -20,7 +19,7 @@ Surface_Mailbox :: struct {
 @(private)
 Surface_Queue :: struct {
 	lock: sync.Mutex,
-	wake_event: sdl.EventType,
+	wake_event: u32,
 	refs: int,
 	closed: bool,
 	windows: map[core.Window_ID]bool,
@@ -75,13 +74,9 @@ post_to_surface :: proc(mailbox: Surface_Mailbox, task: Surface_Task, data: rawp
 	was_empty := len(queue.items) == 0
 	_, err := append(&queue.items, Surface_Post{mailbox.window, task, data, dispose})
 	if err != nil { return false }
-	if was_empty {
-		event: sdl.Event
-		event.type = queue.wake_event
-		if !sdl.PushEvent(&event) {
-			pop(&queue.items)
-			return false
-		}
+	if was_empty && !wake_surface_loop(queue.wake_event) {
+		pop(&queue.items)
+		return false
 	}
 	return true
 }

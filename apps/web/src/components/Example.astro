@@ -1,4 +1,5 @@
 ---
+import Playground from './Playground.astro';
 import samples from '../gallery.json';
 import { Code, Tabs, TabItem } from '@astrojs/starlight/components';
 const part = Astro.props.part;
@@ -20,6 +21,8 @@ const notes: Record<string,string> = {
 ---
 {part === 'preview' && <>
 {notes[sample.slug] && <p>{notes[sample.slug]}</p>}
+<Playground slug={sample.slug} />
+<details><summary>Desktop snapshots</summary>
 <Tabs syncKey="capture">
   {['Light','Dark'].map(mode => (
     <TabItem label={mode}>
@@ -29,7 +32,7 @@ const notes: Record<string,string> = {
     </TabItem>
   ))}
 </Tabs>
-<p>Open <a href="/guides/macos/#open-the-native-gallery">Workbench</a> to interact with this example.</p>
+</details>
 </>}
 {part === 'source' && <>
 <Code code={sample.code} lang="odin" title="apps/workbench/examples.odin" wrap />

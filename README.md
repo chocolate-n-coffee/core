@@ -1,4 +1,4 @@
-# CNC 0.0.22 · macOS preview
+# CNC 0.0.32 · macOS preview
 
 CNC is an Odin toolkit for desktop apps. Compose widgets in one
 `cnc_app` view and send typed messages to an actor. Layout, focus,
@@ -10,16 +10,15 @@ without opening an OS window.
 ## Install
 
 Use [Odin dev-2026-12](https://github.com/odin-lang/Odin/releases/tag/dev-2026-12),
-[Moon 2.6.6](https://moonrepo.dev/docs/install), SDL3, and SDL3_ttf.
+[Moon 2.6.6](https://moonrepo.dev/docs/install).
 Keep `moon` on your `PATH`. Proto can pick up the Moon version from `.prototools`.
 Workbench's Moon tasks and `tools/cnc` look for `odin` on `PATH` first, then
 try `build/toolchain/odin-macos-*/odin`. Direct `odin` commands still need it on `PATH`.
 
 The supported preview targets macOS with Core Animation and Metal. Use Xcode command line
-tools, Python 3.9+ for project commands, and Homebrew for both libraries.
+tools and Python 3.9+ for project commands.
 
 ```sh
-brew install sdl3 sdl3_ttf
 odin build apps/cli -out:build/cnc
 build/cnc doctor
 build/cnc dev
@@ -81,13 +80,14 @@ contains the framework source, fonts, shaders, and Moon configuration.
 
 | Package | Responsibility |
 | --- | --- |
-| [cnc_app](packages/cnc_app) | Public widget API, desktop setup, SDL adapters, worker replies and timers |
+| [cnc_app](packages/cnc_app) | Public widget API, desktop setup, worker replies and timers |
 | [application](packages/application) | Widget composition, frame sessions, actor messages, and rendering and input ports |
 | [domain](packages/domain) | Layout, interaction, navigation and text editing rules, independent of the host |
 | [cnc_core](packages/cnc_core) | Public aliases for the domain types and procedures |
 | [cnc_state](packages/cnc_state) | Typed actors, event queues, observers, and parent–child lifecycle |
 | [cnc_theme](packages/cnc_theme) | Light and dark tokens, variants, and custom painters. The app can follow changes to the system theme |
-| [cnc_ui](packages/cnc_ui) | SDL_GPU canvas, SDL3_ttf, native events, clipboard, IME, dialogs, and multi-window event loop |
+| [cnc_ui](packages/cnc_ui) | Shared surface contracts, mailbox, timers, canvas ports and fallback SDL implementation |
+| [platform](packages/platform) | macOS AppKit, Core Text and Metal adapters, browser Canvas 2D bindings |
 
 Domain packages own the rules for their state. For example, navigation
 remembers the previous focus while a modal is open and emits a control
@@ -117,7 +117,7 @@ The text engine uses the glyphs available in the supplied fonts.
 
 On macOS, small windows without an animation callback start with a raster image
 presented by Core Animation. A burst of draws or an increase in size moves
-the window to SDL GPU (Metal on macOS). Set `render_mode = .GPU` on `app.Application` for
+the window to Metal. Set `render_mode = .GPU` on `app.Application` for
 continuous interaction from the first frame. See [renderer selection](docs/DESKTOP.md#renderer-selection)
 for thresholds and tradeoffs.
 
@@ -148,34 +148,33 @@ Its immutable descendants can reuse measurements and placement. Changes
 to width, clipping, scroll position, inherited theme or display scale
 invalidate the affected work. Focus and hit testing use current controls.
 
-The GPU renderer can reuse the previous frame's vertices for unchanged
+The macOS renderer can replay the previous frame's drawing commands for unchanged
 descendants. Text fields, custom paint callbacks and custom theme painters
-draw normally. CNC submits a complete frame, including reused vertices.
-A change to the glyph atlas invalidates cached drawing data.
+draw normally. CNC submits a complete frame, including replayed commands.
 
 F12 and preview JSON expose per-frame counts. `retained_hits` and
 `retained_misses` count builders. `layout_reused` counts nodes whose
 placement was restored. `paint_reused` counts replayed drawing ranges.
-Software previews render every pixel again, so their paint count is zero.
+The preview rerasterizes each frame, including reused drawing commands.
 
-## Verify
+## Backends and verification
 
-```sh
-odin test packages/cnc_core -out:build/core-test
-odin test packages/domain/navigation -out:build/navigation-test
-odin test apps/margin/reading -out:build/reading-test
-odin test packages/application -collection:cnc=packages -out:build/application-test
-odin test apps/cli -out:build/cli-test
-odin test packages/cnc_state -out:build/state-test
-odin test packages/cnc_ui -collection:cnc=packages -out:build/ui-test
-odin test packages/cnc_app -collection:cnc=packages -out:build/app-test
-```
-
-On a desktop session with a compatible GPU, run these additional tests
-on the main thread:
+The CLI and Moon tasks select AppKit on macOS. The build driver creates a
+temporary Odin collection containing shared contracts and the selected
+adapter. Existing projects that compile directly with
+`-collection:cnc=packages` still select SDL. Use the driver below to build
+the native host. Code that accesses SDL handles directly needs the SDL adapter.
 
 ```sh
-odin test packages/cnc_ui -collection:cnc=packages -out:build/gpu-test -define:CNC_GPU_SMOKE=true -define:ODIN_TEST_INLINE=true
-odin test packages/cnc_app -collection:cnc=packages -out:build/native-app-test -define:CNC_APP_SMOKE=true -define:ODIN_TEST_INLINE=true
-odin test apps/margin -collection:cnc=packages -out:build/margin-test -define:CNC_MARGIN_SMOKE=true -define:ODIN_TEST_INLINE=true
+python3 packages/platform/macos/build.py build apps/workbench -out:build/workbench
+python3 tools/verify_boundaries.py
+build/cnc test
+build/cnc test --native
+python3 tools/verify.py
 ```
+
+The native suite opens test windows. For comparisons install SDL3 and
+SDL3_ttf and run `CNC_BACKEND=sdl build/cnc test --native`.
+
+The [browser playground](apps/web/README.md) uses the same example views
+and actor transitions as Workbench. See [backend measurements](docs/BACKENDS.md).

@@ -3,6 +3,7 @@
 package cnc_ui
 
 import "core:testing"
+import app "cnc:application"
 import sdl "vendor:sdl3"
 import CG "core:sys/darwin/CoreGraphics"
 
@@ -43,7 +44,7 @@ when #config(CNC_GPU_SMOKE,false) {
 		bright := 0
 		for px in buffer { if px[2]>100 { bright+=1 } }
 		testing.expect(t,bright>20)
-		host.light.burst_start,host.light.draws = sdl.GetTicks(),4
+		for _ in 0..<4 { _ = app.record_redraw(&host.light.burst, ticks_ms()) }
 		present_surface(&host)
 		testing.expect(t,host.light.layer==nil && host.canvas.gpu.device!=nil)
 		testing.expect(t,host.canvas.gpu.text_engines[0]!=nil)

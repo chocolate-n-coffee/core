@@ -10,5 +10,5 @@ if ! command -v odin >/dev/null 2>&1; then
     done
 fi
 mkdir -p build
-odin build examples/inkwell/desktop -collection:cnc=packages -out:build/inkwell
+python3 packages/platform/macos/build.py build examples/inkwell/desktop -out:build/inkwell
 exec build/inkwell "$@"

@@ -4,8 +4,7 @@ This desktop app was generated with CNC. It includes the framework source
 and a typed `cnc_app` example with a Scaffold, navigation buttons, and an
 actor.
 
-Install Odin dev-2026-12, Moon 2.6.6, SDL3, and SDL3_ttf before building or
-running the app.
+Install Odin dev-2026-12, Moon 2.6.6 and Python 3.9+. On macOS install the Xcode command line tools.
 
 ```sh
 moon run app:run
@@ -22,7 +21,7 @@ selected page. Pass `light` or `dark` theme values to `app.Application` to
 customize the palette. Use the toolbar or keys 1–3 to switch presets. Use
 Nav when the window is narrow. Escape closes the open drawer.
 
-On macOS, install the libraries with `brew install sdl3 sdl3_ttf`.
+The Windows and Linux adapters require SDL3 and SDL3_ttf.
 
 The macOS preview uses Metal. Install Python 3.9+ and the Xcode command
 line tools for the additional CLI commands. With cnc and odin on PATH, run

@@ -1,6 +1,6 @@
 ---
 title: Architecture Overview
-description: How native input, widget layout, typed actors, themes, and SDL_GPU fit together in CNC.
+description: How native input, widget layout, typed actors, themes, and rendering adapters fit together in CNC.
 ---
 
 A CNC application defines a snapshot, a typed message, an update function, and
@@ -22,7 +22,7 @@ allocates widgets in a frame arena and retains local interaction state by key.
   </div>
   <div class="cnc-flow-node">
     <strong>Layout and paint</strong>
-    <span>cnc_core, cnc_theme, and SDL_GPU</span>
+    <span>cnc_core, cnc_theme, and rendering adapters</span>
   </div>
 </div>
 
@@ -59,7 +59,7 @@ supply these callbacks without opening a window.
 - **`cnc_state`** owns typed actors, observers, command dispatch, and child lifecycle.
 - **`cnc_theme`** provides semantic colors, spacing, radius, typography, and
   appearance policies for widget variants.
-- **`cnc_ui`** provides the SDL3 loop, SDL_GPU canvas, SDL3_ttf, native input,
+- **`cnc_ui`** provides the desktop event loop, canvas, native input,
   clipboard, file dialogs, and multi-window routing.
 
 ## Application-specific rules

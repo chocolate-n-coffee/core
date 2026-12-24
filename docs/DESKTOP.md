@@ -1,11 +1,10 @@
-# Desktop APIs in CNC 0.0.22
+# Desktop APIs in CNC 0.0.32
 
 ## Renderer selection
 
-`.GPU` starts SDL GPU immediately. SDL selects a compatible driver. The
-shaders support Metal on macOS and Vulkan via SPIR-V on Windows and Linux.
-Only macOS currently has a snapshot backend. Other targets start on the
-GPU in both modes. The supported desktop preview remains macOS.
+The macOS CLI builds the AppKit host. `.GPU` starts Metal immediately.
+The SDL adapter uses Metal or Vulkan and remains selectable with
+`CNC_BACKEND=sdl`. Windows and Linux use the SDL adapter.
 
 On macOS, the default `.Automatic` mode starts a nonanimated window on a Core Animation
 layer when the logical area is at most 589,824 square points and the backing
@@ -15,20 +14,32 @@ The layer can satisfy repeated exposure events without building another
 frame. Changing size, scale or application state triggers a new draw.
 
 The fifth draw in a 160 ms burst or exceeding either size limit promotes
-the window to SDL GPU. Promotion is one way until close. Large windows and
+the window to Metal. Promotion is one way until close. Large windows and
 main windows with an animation callback start on the GPU. Use
 `render_mode = .GPU` to avoid paying for promotion during an interaction.
 The raw surface API requires explicit opt-in through `adaptive = true`
-on a GPU surface. Low-level paint callbacks that access the GPU device
-directly should select `.GPU`.
+on a GPU surface.
 
-CNC limits nonanimated windows to one pending frame and leaves two for
-animations. This limits outstanding work. The system controls drawable
-allocation and temporary driver memory. SDL_ttf creates glyph pages on
-demand, starting at 256 pixels per side. Taller faces use separate engines
-with 512, 1024 or 2048 pixel pages. Cached text holds its engine for the
-lifetime of the window. Software snapshots release their renderer and
-labels after drawing, keeping metrics and fonts for input handling.
+The native adapter uses Core Text for single lines and attributed strings
+for wrapped text. Both render paths share measurements and drawing commands.
+The Metal host requests a drawable on a worker only when a window needs
+a frame. Each window can have one pending request. The event loop continues
+handling timers, other windows and scrolling. A resize invalidates a stale
+drawable. Keyboard and button events targeting a pending window wait for
+its updated layout so they reach the correct control. The renderer builds
+the latest view and resolves label textures when the drawable arrives.
+Windows without an animation callback use up to two drawables and one
+outstanding command buffer. Animated windows use up to three drawables and
+two outstanding command buffers.
+
+Each window retains up to 8 MiB of label textures from the latest frame,
+measured using Metal's allocated resource size. A label can move without
+being rasterized again. Changes to text, typeface, size, line spacing, wrap
+mode, color or bounds require a different texture. A backing-scale change
+clears the cache. Textures in use by the current frame or pending GPU work
+can temporarily exceed the reuse budget.
+
+If Metal initialization fails, the host can still draw a software snapshot.
 
 ## Indexed rows
 

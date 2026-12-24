@@ -7,16 +7,6 @@ import core "cnc:cnc_core"
 import sdl "vendor:sdl3"
 import ttf "vendor:sdl3/ttf"
 
-Color :: struct {
-	r, g, b, a: u8,
-}
-
-rgb :: proc(r, g, b: u8) -> Color {
-	return {r, g, b, 255}
-}
-
-Typeface :: core.Typeface
-
 Canvas :: struct {
 	renderer: ^sdl.Renderer,
 	gpu: GPU_Canvas,

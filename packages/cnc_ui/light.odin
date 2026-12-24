@@ -1,6 +1,7 @@
 package cnc_ui
 
 import "core:c"
+import app "cnc:application"
 import sdl "vendor:sdl3"
 import ttf "vendor:sdl3/ttf"
 
@@ -24,19 +25,17 @@ when ODIN_OS != .Darwin {
 	raster_snapshot :: proc(_: ^Surface, _: f32) -> bool { return false }
 }
 
-// Limit raster cost by logical area and cap the pixel buffer at 6 MiB.
 Light_Surface :: struct {
 	layer: ^Snapshot_Layer,
 	width, height: c.int,
-	burst_start: u64,
-	draws: int,
+	burst: app.Redraw_Burst,
 }
 
 @(private)
 light_fits :: proc(window: ^sdl.Window) -> bool {
 	w,h,pw,ph: c.int
 	return sdl.GetWindowSize(window,&w,&h) && sdl.GetWindowSizeInPixels(window,&pw,&ph) &&
-	       light_size(w,h,pw,ph)
+	       app.snapshot_fits(w,h,pw,ph)
 }
 
 // The presenter retains the image through exposure. A duplicate show or expose
@@ -50,25 +49,11 @@ snapshot_current :: proc(host: ^Surface) -> bool {
 }
 
 @(private)
-light_size :: proc(w,h,pw,ph: c.int) -> bool {
-	return w>0 && h>0 && pw>0 && ph>0 && i64(w)*i64(h)<=768*768 && i64(pw)*i64(ph)<=1536*1024
-}
-
-@(private)
-light_busy :: proc(light: ^Light_Surface, now: u64) -> bool {
-	if light.draws == 0 || now-light.burst_start > 160 {
-		light.burst_start,light.draws = now,0
-	}
-	light.draws += 1
-	return light.draws >= 5
-}
-
-@(private)
 present_light :: proc(host: ^Surface, scale: f32) -> bool {
 	if host.light.layer == nil { return false }
 	// Promotion is one way. Keep the last image and fonts alive if GPU
 	// initialization fails, including when resizing between displays.
-	if light_fits(host.window) && !light_busy(&host.light,sdl.GetTicks()) {
+	if light_fits(host.window) && !app.record_redraw(&host.light.burst, ticks_ms()) {
 		if raster_snapshot(host,scale) { return true }
 	}
 	next: Canvas

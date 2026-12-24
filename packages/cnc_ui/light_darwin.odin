@@ -2,7 +2,6 @@ package cnc_ui
 
 import "core:c"
 import CG "core:sys/darwin/CoreGraphics"
-import NS "vendor:darwin/AppKit"
 import CA "vendor:darwin/QuartzCore"
 import sdl "vendor:sdl3"
 
@@ -10,7 +9,7 @@ Snapshot_Layer :: CA.Layer
 
 @(private)
 init_light :: proc(host: ^Surface) -> bool {
-	window := cast(^NS.Window)sdl.GetPointerProperty(sdl.GetWindowProperties(host.window),sdl.PROP_WINDOW_COCOA_WINDOW_POINTER,nil)
+	window := mac_window(host)
 	if window == nil { return false }
 	view := window->contentView()
 	view->setWantsLayer(true)

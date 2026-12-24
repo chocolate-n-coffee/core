@@ -60,7 +60,7 @@ materialize_rows :: proc(frame: ^Frame($M), node: ^View_Node(M)) {
 			stride = f32(core.sum_prefix(w.heights,index+1) - top)
 			if stride <= 0 { continue }
 			id := node_id(node.id, 0, index, .Virtual_List)
-			row = retained(&ctx, id, {u64(node.id),u64(index),w.revision,w.heights.revision,transmute(u64)w.item},
+			row = retained(&ctx, id, {u64(node.id),u64(index),w.revision,w.heights.revision,u64(transmute(uintptr)w.item)},
 				Row_Source(M){&w,index}, build_row(M))
 		} else { row = w.item(&ctx, index, w.item_data) }
 		entry := build_node(frame, row, node.colors, node.zone, node.id, index + 1, node.interactive)

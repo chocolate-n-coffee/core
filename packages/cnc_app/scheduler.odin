@@ -2,7 +2,6 @@ package cnc_app
 
 import "core:slice"
 import "core:time"
-import sdl "vendor:sdl3"
 import ui "cnc:cnc_ui"
 
 Frame_Stats :: struct {
@@ -49,13 +48,10 @@ stats :: proc(s: ^Scheduler) -> Frame_Stats {
 @(private)
 schedule_animation :: proc(d: ^Desktop($S,$M,$C), start: u64) {
 	s := &d.scheduler
-	hz: f32 = 60
-	if mode := sdl.GetCurrentDisplayMode(sdl.GetDisplayForWindow(d.host.window)); mode != nil && mode.refresh_rate>0 {
-		hz = mode.refresh_rate
-	}
+	hz := ui.surface_refresh_rate(d.host)
 	if d.app.max_fps>0 { hz = min(hz,f32(d.app.max_fps)) }
 	budget := u64(1e9/clamp(hz,1,360))
-	now := sdl.GetTicksNS()
+	now := ui.ticks_ns()
 	record_cost(s,now-start)
 	if d.app.animate == nil || d.session.clock.reduced_motion || !d.app.animate(d.actor.snapshot,d.session.clock) {
 		if d.pending != 0 { _ = ui.cancel_surface_timer(d.host,d.pending); d.pending = 0 }

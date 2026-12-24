@@ -1,0 +1,56 @@
+---
+import samples from '../gallery.json';
+const { slug } = Astro.props;
+const index = Math.max(0, samples.findIndex(s => s.slug === slug));
+---
+<div class="cnc-live not-content" data-cnc-live data-index={index}>
+  <div class="tools">
+    {slug ? <strong>Live preview</strong> : <select aria-label="Component" data-sample>
+      {samples.map((s,i) => <option value={i}>{s.name}</option>)}
+    </select>}
+    <button data-theme-toggle>Dark theme</button>
+    <button data-reset>Reset</button>
+  </div>
+  <div class="stage">
+    <canvas tabindex="0" aria-label={samples[index].name + ' interactive example'}></canvas>
+    <textarea aria-label="Edit selected field" tabindex="-1" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <input type="file" hidden />
+    <select data-native aria-label="Select an option" hidden><option>Personal</option><option>Team</option></select>
+  </div>
+  <div class="tools">
+    <label><input type="checkbox" data-disabled /> Disabled</label>
+    <label data-state>Variant <select aria-label="Variant"><option>A</option><option>B</option></select></label>
+    {!slug && <label>Height <input type="range" min="150" max="640" value="320" aria-label="Preview height" /></label>}
+    <small role="status">Loading Workbench…</small>
+  </div>
+  {!slug && <><p data-help></p><details><summary>Odin source</summary><pre><code></code></pre></details></>}
+</div>
+<script>
+  import { mount } from '../playground.js';
+  import samples from '../gallery.json';
+  for (const root of document.querySelectorAll<HTMLElement>('[data-cnc-live]')) {
+    mount(root, samples).catch(error => {
+      root.querySelector('small')!.textContent = 'Live preview unavailable. Try reloading this page.';
+      console.error(error);
+    });
+  }
+</script>
+<style>
+  .cnc-live { margin: 1.4rem 0; border: 1px solid var(--cnc-border, #9996); border-radius: 14px; overflow:hidden; font-size:.9rem; }
+  .tools { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; padding:.8rem 1rem; }
+  .tools > :first-child { margin-right:auto; }
+  [hidden] { display:none; }
+  label { display:flex; gap:.4rem; align-items:center; }
+  input { accent-color: var(--sl-color-text-accent); max-width:8rem; }
+  button,select { border-radius:7px; padding:.36rem .6rem; background:var(--sl-color-bg); border:1px solid var(--cnc-border, #9996); color:inherit; font:inherit; cursor:pointer; }
+  button:hover { border-color:currentColor; }
+  small { color:var(--sl-color-gray-2); }
+  .stage { position:relative; border-block:1px solid var(--cnc-border, #9996); }
+  canvas { width:100%; height:240px; display:block; touch-action:pan-y; }
+  canvas:focus-visible { outline:2px solid var(--sl-color-text-accent); outline-offset:-3px; }
+  textarea { position:absolute; width:1px; height:1px; padding:0; border:0; opacity:0; pointer-events:none; }
+  [data-native] { position:absolute; inset: 12px auto auto 12px; }
+  p,details { padding:.8rem 1rem; margin:0; }
+  summary { cursor:pointer; font-weight:600; }
+  pre { overflow:auto; font-size:.83rem; line-height:1.65; }
+</style>

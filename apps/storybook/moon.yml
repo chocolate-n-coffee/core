@@ -1,12 +1,12 @@
 tasks:
   build:
-    command: odin
-    args: [build, ., "-collection:cnc=../../packages", "-out:../../build/storybook"]
+    command: python3
+    args: [../../packages/platform/macos/build.py, build, ., "-out:../../build/storybook"]
     options:
       cache: false
   run:
-    command: odin
-    args: [run, ., "-collection:cnc=../../packages", "-out:../../build/storybook"]
+    command: python3
+    args: [../../packages/platform/macos/build.py, run, ., "-out:../../build/storybook"]
     options:
       cache: false
       runInCI: false

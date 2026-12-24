@@ -1,3 +1,4 @@
+#+build !js
 package cnc_core
 
 import "core:testing"

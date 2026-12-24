@@ -1,6 +1,6 @@
 # CNC macOS preview
 
-The CLI reports 0.0.22. Each row represents a milestone in this working tree.
+The CLI reports 0.0.32. Each row represents a milestone in this working tree.
 These are implementation checkpoints. No public releases or Git tags were created.
 
 | Version | Available | Remaining work |
@@ -27,12 +27,34 @@ These are implementation checkpoints. No public releases or Git tags were create
 | 0.20 | Table query and paging, carousel, drawer, code blocks and row direction | Full bidirectional text shaping and locale sorting |
 | 0.21 | Toolbar, draggable window regions, tab reorder, one detached panel, property grid, editors | Multi-window docking, WYSIWYG editing |
 | 0.22 | Bar, line and area charts, chat, attachments, questionnaire and trace | Multiple series and richer message formats |
+| 0.23 | SDL access for desktop timing, tray, preview and canvas binding moved to cnc_ui. Adaptive drawing policy tested independently | The fallback adapter owns SDL resources |
+
+## Backend checkpoints
+
+| Checkpoint | Scope | Verification |
+| --- | --- | --- |
+| 0.0.24 | AppKit windows and event loop | Main window, detached panel, focus, resize, wakeups and teardown |
+| 0.0.25 | Core Text and native text input | Text metrics, focus, marked and committed text |
+| 0.0.26 | Direct Metal and Core Graphics presentation | Offscreen rendering, promotion, Metal readback and retained paint |
+| 0.0.27 | Remove SDL from macOS builds and starter setup | Inspect linked libraries and compare launch, memory and scrolling with SDL |
+| 0.0.28 | Odin WASM and Canvas 2D prototype | Run a shared view with pointer and keyboard input |
+| 0.0.29 | Interactive documentation gallery | Verify shared examples in both themes |
+| 0.0.30 | Web playground and WebGPU evaluation | Profile representative views before choosing a GPU path |
+| 0.0.31 | Bounded, per-window Metal label reuse and drawable scheduling | Paired scroll and launch measurements, cache invalidation, GPU readback and gallery equality |
+| 0.0.32 | Asynchronous Metal drawable acquisition | Resize, close, ordered keyboard input, GPU pixels and paired scrolling |
+
+See [backend measurements and limitations](BACKENDS.md).
+
+Keep domain rules independent of host APIs. The application owns the canvas
+and service contracts. Desktop adapters translate these contracts to native
+calls. Keep SDL available for comparison and for Windows and Linux.
+Run `python3 tools/verify_boundaries.py` to check direct imports.
 
 See [Components](COMPONENTS.md), [Desktop APIs](DESKTOP.md) and [measurements](../benchmarks/hello/V017.md).
 
 ## Migration
 
-Use `.GPU` for immediate SDL GPU rendering. Existing named widget constructors remain available. If you use positional
+Use `.GPU` for immediate Metal rendering on the macOS CLI path. Existing named widget constructors remain available. If you use positional
 `Build_Context` literals, append a nil scene after the clock or switch to named fields. Use named
 fields for `Frame_Profile`, `Canvas`, `Layout_Node`, `Application` and `Widget`.
 Custom canvases can leave the optional paint callbacks unset. Rebuild the CLI to refresh

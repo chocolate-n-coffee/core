@@ -2,7 +2,6 @@ package cnc_ui
 
 import "core:time"
 import core "cnc:cnc_core"
-import sdl "vendor:sdl3"
 
 Surface_Timer_ID :: distinct u64
 
@@ -23,7 +22,7 @@ schedule_surface_timer :: proc(host: ^Surface, delay: time.Duration, task: Surfa
 	loop := host.loop
 	if loop.next_timer == max(Surface_Timer_ID) { return 0 }
 	loop.next_timer += 1
-	now := sdl.GetTicksNS()
+	now := ticks_ns()
 	due := now + min(u64(max(delay, 0)), max(u64) - now)
 	_, err := append(&loop.timers, Surface_Timer{loop.next_timer, due, {host.id, task, data, dispose}})
 	return loop.next_timer if err == nil else 0
@@ -70,7 +69,7 @@ earliest_surface_timer :: proc(loop: ^Surface_Loop) -> int {
 @(private)
 drain_surface_timer :: proc(loop: ^Surface_Loop) {
 	i := earliest_surface_timer(loop)
-	if i < 0 || loop.timers[i].due_ns > sdl.GetTicksNS() { return }
+	if i < 0 || loop.timers[i].due_ns > ticks_ns() { return }
 	timer := loop.timers[i]
 	ordered_remove(&loop.timers, i)
 	post := timer.post
@@ -82,7 +81,7 @@ drain_surface_timer :: proc(loop: ^Surface_Loop) {
 surface_timer_timeout :: proc(loop: ^Surface_Loop) -> i32 {
 	i := earliest_surface_timer(loop)
 	if i < 0 { return -1 }
-	now := sdl.GetTicksNS()
+	now := ticks_ns()
 	due := loop.timers[i].due_ns
 	if due <= now { return 0 }
 	ms := u64(time.Millisecond)

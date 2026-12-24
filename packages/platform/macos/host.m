@@ -1,0 +1,227 @@
+#import <AppKit/AppKit.h>
+#import <QuartzCore/QuartzCore.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+
+#import "view.h"
+@implementation CNCView
+-(BOOL)acceptsFirstResponder { return YES; }
+-(BOOL)send:(Input)input { return self.host && self.receive(self.host,&input); }
+-(void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (_tracking) [self removeTrackingArea:_tracking];
+    _tracking=[[NSTrackingArea alloc] initWithRect:NSZeroRect options:NSTrackingActiveInKeyWindow|NSTrackingMouseMoved|NSTrackingMouseEnteredAndExited|NSTrackingInVisibleRect owner:self userInfo:nil];
+    [self addTrackingArea:_tracking];
+}
+-(NSPoint)logical:(NSPoint)p {
+    p=[self convertPoint:p fromView:nil];
+    return NSMakePoint(p.x,self.bounds.size.height-p.y);
+}
+-(void)pointer:(NSEvent*)e kind:(int)kind {
+    NSPoint p=[self logical:e.locationInWindow];
+    if(kind==Down && e.buttonNumber==0 && NSPointInRect(p,_dragArea)) {
+        [self.window performWindowDragWithEvent:e]; return;
+    }
+    Input i={.kind=kind,.x=p.x,.y=p.y,.mods=(int)(e.modifierFlags>>16)};
+    if(kind==Down || kind==Up) {
+        i.button=e.buttonNumber==1?3:e.buttonNumber==2?2:(int)e.buttonNumber+1;
+        i.clicks=(int)e.clickCount;
+    } else if(kind==Scroll) {
+        double unit=e.hasPreciseScrollingDeltas?1:40;
+        i.dx=e.scrollingDeltaX*unit; i.dy=-e.scrollingDeltaY*unit;
+    } else if(kind==Move) { i.dx=e.deltaX; i.dy=e.deltaY; }
+    [self send:i];
+}
+#define POINTER(method,k) -(void)method:(NSEvent*)e { [self pointer:e kind:k]; }
+POINTER(mouseDown,Down) POINTER(mouseUp,Up) POINTER(rightMouseDown,Down)
+POINTER(rightMouseUp,Up) POINTER(otherMouseDown,Down) POINTER(otherMouseUp,Up)
+POINTER(mouseMoved,Move) POINTER(mouseDragged,Move) POINTER(rightMouseDragged,Move)
+POINTER(otherMouseDragged,Move) POINTER(scrollWheel,Scroll)
+POINTER(mouseEntered,Enter) POINTER(mouseExited,Leave)
+-(void)key:(NSEvent*)e kind:(int)kind {
+    NSString *s=e.charactersIgnoringModifiers.lowercaseString;
+    Input i={.kind=kind,.key=s.length?[s characterAtIndex:0]:0,.scan=e.keyCode,
+             .mods=(int)(e.modifierFlags>>16),.repeat=e.isARepeat};
+    if(kind==KeyDown && _editing && self.hasMarkedText) { [self interpretKeyEvents:@[e]]; return; }
+    BOOL used=[self send:i];
+    if(kind==KeyDown && _editing && !used && !(e.modifierFlags&(NSEventModifierFlagCommand|NSEventModifierFlagControl)))
+        [self interpretKeyEvents:@[e]];
+}
+-(void)keyDown:(NSEvent*)e { [self key:e kind:KeyDown]; }
+-(void)keyUp:(NSEvent*)e { [self key:e kind:KeyUp]; }
+-(BOOL)hasMarkedText { return _marked.length>0; }
+-(NSRange)markedRange { return self.hasMarkedText?NSMakeRange(0,_marked.length):NSMakeRange(NSNotFound,0); }
+-(NSRange)selectedRange { return _selection; }
+-(NSArray*)validAttributesForMarkedText { return @[]; }
+-(void)setMarkedText:(id)s selectedRange:(NSRange)r replacementRange:(NSRange)ignored {
+    _marked=[s isKindOfClass:NSAttributedString.class]?[s string]:s;
+    _selection=r;
+    [self send:(Input){.kind=Editing,.text=_marked.UTF8String,.start=(int)r.location,.length=(int)r.length}];
+}
+-(void)unmarkText {
+    if (self.hasMarkedText) [self setMarkedText:@"" selectedRange:NSMakeRange(0,0) replacementRange:self.markedRange];
+}
+-(void)insertText:(id)s replacementRange:(NSRange)r {
+    NSString *value=[s isKindOfClass:NSAttributedString.class]?[s string]:s;
+    [self unmarkText];
+    if (_editing && value.length && [value characterAtIndex:0]>=32)
+        [self send:(Input){.kind=Text,.text=value.UTF8String}];
+}
+-(void)doCommandBySelector:(SEL)selector {}
+-(NSAttributedString*)attributedSubstringForProposedRange:(NSRange)r actualRange:(NSRangePointer)a { return nil; }
+-(NSUInteger)characterIndexForPoint:(NSPoint)p { return NSNotFound; }
+-(NSRect)firstRectForCharacterRange:(NSRange)r actualRange:(NSRangePointer)a {
+    NSRect rect=_caret; rect.origin.y=self.bounds.size.height-NSMaxY(rect);
+    return [self.window convertRectToScreen:[self convertRect:rect toView:nil]];
+}
+-(BOOL)windowShouldClose:(id)sender { [self send:(Input){.kind=Close}]; return NO; }
+-(void)windowDidResize:(NSNotification*)n { [self send:(Input){.kind=Redraw}]; }
+-(void)windowDidChangeBackingProperties:(NSNotification*)n { [self send:(Input){.kind=Scale}]; }
+-(void)windowDidBecomeKey:(NSNotification*)n { [self send:(Input){.kind=Focus}]; }
+-(void)windowDidResignKey:(NSNotification*)n { [self send:(Input){.kind=Blur}]; }
+-(void)viewDidChangeEffectiveAppearance { [super viewDidChangeEffectiveAppearance]; [self send:(Input){.kind=Theme}]; }
+-(NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {
+    [self send:(Input){.kind=DropBegin}]; return NSDragOperationCopy;
+}
+-(NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)sender {
+    NSPoint p=[self logical:sender.draggingLocation];
+    [self send:(Input){.kind=DropPosition,.x=p.x,.y=p.y}]; return NSDragOperationCopy;
+}
+-(void)draggingExited:(id<NSDraggingInfo>)sender { [self send:(Input){.kind=DropComplete}]; }
+-(BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
+    NSPasteboard *pb=sender.draggingPasteboard;
+    NSPoint p=[self logical:sender.draggingLocation];
+    NSArray *files=[pb readObjectsForClasses:@[NSURL.class] options:@{NSPasteboardURLReadingFileURLsOnlyKey:@YES}];
+    for(NSURL *url in files) [self send:(Input){.kind=DropFile,.x=p.x,.y=p.y,.text=url.path.UTF8String}];
+    if(!files.count) [self send:(Input){.kind=DropText,.x=p.x,.y=p.y,.text=[pb stringForType:NSPasteboardTypeString].UTF8String}];
+    [self send:(Input){.kind=DropComplete,.x=p.x,.y=p.y}]; return YES;
+}
+@end
+
+bool cnc_start(void) {
+    if(!NSThread.isMainThread) return false;
+    [NSApplication sharedApplication];
+    [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+    if(!NSApp.mainMenu) {
+        NSMenu *menu=[NSMenu new], *sub=[NSMenu new];
+        [menu addItemWithTitle:@"" action:nil keyEquivalent:@""].submenu=sub;
+        [sub addItemWithTitle:@"Quit" action:@selector(terminate:) keyEquivalent:@"q"];
+        NSApp.mainMenu=menu;
+    }
+    if(!NSApp.isRunning) [NSApp finishLaunching];
+    [NSApp activateIgnoringOtherApps:YES];
+    return YES;
+}
+void *cnc_window(void *host,Receiver receive,const char *title,int w,int h,float minW,float minH) {
+    NSRect bounds=NSMakeRect(0,0,w,h);
+    NSWindow *win=[[NSWindow alloc] initWithContentRect:bounds styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskResizable|NSWindowStyleMaskMiniaturizable backing:NSBackingStoreBuffered defer:NO];
+    win.releasedWhenClosed=NO; win.title=title?@(title):@"CNC";
+    CNCView *view=[[CNCView alloc] initWithFrame:bounds];
+    view.wantsLayer=YES; win.contentView=view; win.delegate=view;
+    win.contentMinSize=NSMakeSize(minW,minH); win.acceptsMouseMovedEvents=YES;
+    [view registerForDraggedTypes:@[NSPasteboardTypeFileURL,NSPasteboardTypeString]];
+    [win center]; [win makeFirstResponder:view];
+    view.receive=receive; view.host=host;
+    return (__bridge_retained void*)win;
+}
+void cnc_show(NSWindow *w) { [w makeKeyAndOrderFront:nil]; }
+void cnc_close(void *handle) {
+    NSWindow *w=(__bridge_transfer NSWindow*)handle;
+    ((CNCView*)w.contentView).host=NULL;
+    ((CNCView*)w.contentView).deferred=nil;
+    if(w.attachedSheet) [w endSheet:w.attachedSheet returnCode:NSModalResponseCancel];
+    w.delegate=nil;
+    [w close];
+}
+// A key or click may depend on the focus tree produced by the previous
+// event. Preserve ordering for this window only. Scroll, hover, resize,
+// worker notifications and other windows keep flowing during acquisition.
+void cnc_wait_for_layout(NSWindow *w,bool waiting) {
+    CNCView *view=(CNCView*)w.contentView;
+    view.waitingForLayout=waiting;
+    if(waiting || !view.deferred.count) return;
+    for(NSEvent *event in view.deferred.reverseObjectEnumerator)
+        [NSApp postEvent:event atStart:YES];
+    view.deferred=nil;
+}
+
+static BOOL deferInput(NSEvent *event) {
+    const NSEventMask ordered=NSEventMaskKeyDown|NSEventMaskKeyUp|
+        NSEventMaskLeftMouseDown|NSEventMaskLeftMouseUp|NSEventMaskLeftMouseDragged|
+        NSEventMaskRightMouseDown|NSEventMaskRightMouseUp|NSEventMaskRightMouseDragged|
+        NSEventMaskOtherMouseDown|NSEventMaskOtherMouseUp|NSEventMaskOtherMouseDragged;
+    if(!(ordered & NSEventMaskFromType(event.type))) return NO;
+    CNCView *view=(CNCView*)event.window.contentView;
+    if(![view isKindOfClass:CNCView.class] || !view.waitingForLayout) return NO;
+    if(!view.deferred) view.deferred=[NSMutableArray new];
+    [view.deferred addObject:event];
+    return YES;
+}
+
+void cnc_wait(int ms) {
+    @autoreleasepool {
+        NSDate *until=ms<0?NSDate.distantFuture:[NSDate dateWithTimeIntervalSinceNow:ms/1000.0];
+        NSEvent *e=[NSApp nextEventMatchingMask:NSEventMaskAny untilDate:until inMode:NSDefaultRunLoopMode dequeue:YES];
+        if(e && !deferInput(e)) [NSApp sendEvent:e];
+        [NSApp updateWindows];
+    }
+}
+void cnc_wake(void) {
+    @autoreleasepool {
+        [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0] atStart:NO];
+    }
+}
+uint64_t cnc_now(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
+float cnc_hz(NSWindow *w) { return w.screen.maximumFramesPerSecond?:60; }
+float cnc_scale(NSWindow *w) { return w.backingScaleFactor; }
+void cnc_size(NSWindow *w,float *width,float *height) {
+    NSSize s=w.contentView.bounds.size; *width=s.width; *height=s.height;
+}
+bool cnc_dark(void) {
+    return [[NSApp.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]] isEqual:NSAppearanceNameDarkAqua];
+}
+const char *cnc_read(void) { return [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString].UTF8String; }
+bool cnc_write(const char *s) {
+    [NSPasteboard.generalPasteboard clearContents];
+    return [NSPasteboard.generalPasteboard setString:@(s) forType:NSPasteboardTypeString];
+}
+void cnc_edit(NSWindow *w,bool enabled) {
+    CNCView *v=(CNCView*)w.contentView; v.editing=enabled;
+    if(!enabled) { v.marked=nil; [v.inputContext discardMarkedText]; }
+}
+void cnc_area(NSWindow *w,bool drag,float x,float y,float width,float height) {
+    CNCView *v=(CNCView*)w.contentView;
+    if(drag) v.dragArea=NSMakeRect(x,y,width,height);
+    else { v.caret=NSMakeRect(x,y,width,height); [v.inputContext invalidateCharacterCoordinates]; }
+}
+void *cnc_tray(NSWindow *w,const char *title) {
+    NSStatusItem *item=[NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
+    item.button.title=title?@(title):@"CNC"; item.button.target=w; item.button.action=@selector(makeKeyAndOrderFront:);
+    return (__bridge_retained void*)item;
+}
+void cnc_untray(void *item) { [NSStatusBar.systemStatusBar removeStatusItem:(__bridge_transfer NSStatusItem*)item]; }
+typedef void (*DialogDone)(void *,void *,int);
+bool cnc_dialog(NSWindow *window,int kind,bool multiple,const char *location,const char *extensions,
+                void *request,DialogDone done) {
+    if(window.attachedSheet) return false;
+    NSSavePanel *panel=kind==1?NSSavePanel.savePanel:NSOpenPanel.openPanel;
+    if(kind!=1) {
+        NSOpenPanel *p=(NSOpenPanel*)panel;
+        p.canChooseFiles=kind==0; p.canChooseDirectories=kind==2; p.allowsMultipleSelection=multiple;
+    }
+    if(location && *location) panel.directoryURL=[NSURL fileURLWithPath:@(location)];
+    if(extensions && *extensions && kind!=2) {
+        NSMutableArray *types=[NSMutableArray new];
+        for(NSString *ext in [@(extensions) componentsSeparatedByString:@";"]) {
+            UTType *t=[UTType typeWithFilenameExtension:ext]; if(t) [types addObject:t];
+        }
+        if(types.count) panel.allowedContentTypes=types;
+    }
+    [panel beginSheetModalForWindow:window completionHandler:^(NSModalResponse response) {
+        if(response!=NSModalResponseOK) { done(request,NULL,0); return; }
+        NSArray *urls=kind==1?@[panel.URL]:((NSOpenPanel*)panel).URLs;
+        done(request,(__bridge_retained void*)urls,(int)urls.count);
+    }];
+    return true;
+}
+const char *cnc_path(NSArray *urls,int i) { return [urls[i] path].UTF8String; }
+void cnc_release(void *p) { if(p) CFRelease(p); }

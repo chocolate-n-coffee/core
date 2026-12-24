@@ -23,7 +23,7 @@ const catalog = [];
 try {
   mkdirSync(join(temp,'build'));
   mkdirSync(output,{recursive:true});
-  execFileSync('odin',['build','apps/workbench','-collection:cnc=packages','-define:CNC_DEV=true','-out:'+binary],{cwd:root,stdio:'inherit'});
+  execFileSync('python3',['packages/platform/macos/build.py','build','apps/workbench','-define:CNC_DEV=true','-out:'+binary],{cwd:root,stdio:'inherit'});
   for (const [,name,help] of examples) {
     const slug = name.toLowerCase().replaceAll(' ','-');
     const api = names.get(name);

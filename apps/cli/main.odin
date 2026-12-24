@@ -15,7 +15,7 @@ directories := [?]string{
 	"packages/domain", "packages/domain/layout", "packages/domain/interaction",
 	"packages/domain/sum_tree", "packages/domain/navigation", "packages/domain/text_editing", "packages/application",
 	"packages/cnc_app", "packages/cnc_core", "packages/cnc_state", "packages/cnc_theme",
-	"packages/cnc_ui", "packages/cnc_ui/assets",
+	"packages/cnc_ui", "packages/cnc_ui/assets", "packages/platform", "packages/platform/macos",
 }
 
 files := [?]Template_File{
@@ -47,6 +47,7 @@ files := [?]Template_File{
 	{"packages/application/data.odin", #load("../../packages/application/data.odin")},
 	{"packages/application/frame.odin", #load("../../packages/application/frame.odin")},
 	{"packages/application/overlay.odin", #load("../../packages/application/overlay.odin")},
+	{"packages/application/presentation.odin", #load("../../packages/application/presentation.odin")},
 	{"packages/application/ports.odin", #load("../../packages/application/ports.odin")},
 	{"packages/application/retained.odin", #load("../../packages/application/retained.odin")},
 	{"packages/application/session.odin", #load("../../packages/application/session.odin")},
@@ -71,6 +72,24 @@ files := [?]Template_File{
 	{"packages/cnc_core/widget.odin", #load("../../packages/cnc_core/widget.odin")},
 	{"packages/cnc_state/actor.odin", #load("../../packages/cnc_state/actor.odin")},
 	{"packages/cnc_theme/theme.odin", #load("../../packages/cnc_theme/theme.odin")},
+	{"packages/cnc_ui/contracts.odin", #load("../../packages/cnc_ui/contracts.odin")},
+	{"packages/cnc_ui/binding_sdl.odin", #load("../../packages/cnc_ui/binding_sdl.odin")},
+	{"packages/platform/macos/view.h", #load("../../packages/platform/macos/view.h")},
+	{"packages/platform/macos/build.py", #load("../../packages/platform/macos/build.py")},
+	{"packages/platform/macos/canvas.odin", #load("../../packages/platform/macos/canvas.odin")},
+	{"packages/platform/macos/host.m", #load("../../packages/platform/macos/host.m")},
+	{"packages/platform/macos/host.odin", #load("../../packages/platform/macos/host.odin")},
+	{"packages/platform/macos/input.odin", #load("../../packages/platform/macos/input.odin")},
+	{"packages/platform/macos/drawable.m", #load("../../packages/platform/macos/drawable.m")},
+	{"packages/platform/macos/labels.m", #load("../../packages/platform/macos/labels.m")},
+	{"packages/platform/macos/metal.m", #load("../../packages/platform/macos/metal.m")},
+	{"packages/platform/macos/paint.h", #load("../../packages/platform/macos/paint.h")},
+	{"packages/platform/macos/paint.m", #load("../../packages/platform/macos/paint.m")},
+	{"packages/platform/macos/services.odin", #load("../../packages/platform/macos/services.odin")},
+	{"packages/cnc_ui/offscreen.odin", #load("../../packages/cnc_ui/offscreen.odin")},
+	{"packages/cnc_ui/platform_sdl.odin", #load("../../packages/cnc_ui/platform_sdl.odin")},
+	{"packages/cnc_ui/ports.odin", #load("../../packages/cnc_ui/ports.odin")},
+	{"packages/cnc_ui/window_darwin.odin", #load("../../packages/cnc_ui/window_darwin.odin")},
 	{"packages/cnc_ui/canvas.odin", #load("../../packages/cnc_ui/canvas.odin")},
 	{"packages/cnc_ui/canvas_text.odin", #load("../../packages/cnc_ui/canvas_text.odin")},
 	{"packages/cnc_ui/effects_queue.odin", #load("../../packages/cnc_ui/effects_queue.odin")},
@@ -93,7 +112,7 @@ files := [?]Template_File{
 	{"README.md", #load("templates/README.md")},
 }
 
-VERSION :: "0.0.22"
+VERSION :: "0.0.32"
 USAGE :: "Usage: cnc create [project-name] | doctor | build | dev [--native] | live | profile | click | type | record | replay | test | inspect | screenshot | bench | mcp | release | bundle [--app NAME]"
 
 main :: proc() {
@@ -143,7 +162,7 @@ run :: proc(args: []string) -> int {
 	}
 	if !create(name) { return 1 }
 	fmt.printf("Created %s\n\n  cd %s\n  moon run app:run\n", name, name)
-	check_sdl3_setup()
+	when ODIN_OS != .Darwin { check_sdl3_setup() }
 	return 0
 }
 

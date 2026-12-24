@@ -83,9 +83,7 @@ parse_install_choice_handles_numbers_yes_and_skips :: proc(t: ^testing.T) {
 detect_sdl3_reports_without_crashing :: proc(t: ^testing.T) {
 	defer free_all(context.temp_allocator)
 	status := detect_sdl_library(SDL3, current_host_os())
-	when ODIN_OS == .Darwin {
-		testing.expect(t, status.found && len(status.location) > 0)
-	}
+	if status.found { testing.expect(t, len(status.location) > 0) }
 }
 
 @(test)
