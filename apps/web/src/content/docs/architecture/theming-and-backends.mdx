@@ -43,7 +43,22 @@ without an animation callback can start with a software snapshot presented
 by Core Animation. Rapid redraws or a larger window promote it to Metal.
 Set `render_mode = .GPU` to start on the GPU immediately.
 
-The macOS adapter uses Core Text for both render paths. The browser adapter
-runs the Workbench examples through WebAssembly and Canvas 2D. The SDL3
+The macOS adapter uses Core Text for both render paths. The SDL3
 adapter remains available for comparison and for Windows and Linux. Windows and Linux runtime validation is pending.
 Layout, actor and theme tests can run without linking SDL.
+
+## Browser rendering
+
+Odin runs in WebAssembly. The root uses the DOM, and children inherit their
+parent's surface. Keep text and form controls in the DOM for browser input
+and focus handling. Custom painters use Canvas automatically.
+
+Use `app.on_surface(card, .Canvas)` to draw a whole subtree on Canvas.
+Inside that subtree, use `app.on_surface(editor, .Native)` to put an editor
+back in the DOM. Desktop hosts ignore these hints.
+
+Canvas uses Canvas 2D by default. [Request WebGPU](/playground/?backend=webgpu)
+to try GPU rendering for Canvas content. DOM elements stay in the DOM.
+If WebGPU is unavailable, CNC falls back to Canvas 2D.
+Compare the [default playground](/playground/) with the
+[all-Canvas version](/playground/?surface=canvas).

@@ -1,9 +1,9 @@
 ---
 title: Introduction
-description: Build declarative desktop applications in Odin with CNC.
+description: Build declarative applications for macOS and the web in Odin with CNC.
 ---
 
-CNC is a desktop UI toolkit for Odin. Compose widgets in a single `view`
+CNC is a UI toolkit for Odin. Compose widgets in a single `view`
 procedure. Widget actions send typed messages, and the actor's next
 snapshot drives the next frame.
 
@@ -13,6 +13,8 @@ snapshot drives the next frame.
   virtual lists, trees, and pickers alongside basic buttons and text.
 - **Themes.** Pick light, dark, or system appearance. Override tokens for
   an app or a subtree.
+- **Web.** Run Odin in WebAssembly or [add CNC widgets to Astro](/guides/astro/).
+  The browser uses the DOM by default and Canvas for custom drawing.
 - **Native host.** AppKit manages macOS windows, input and dialogs.
   Core Text handles typography. Core Graphics and Metal render frames.
 

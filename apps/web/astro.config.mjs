@@ -22,7 +22,7 @@ export default defineConfig({
       routeMiddleware: './src/docsRoute.ts',
       disable404Route: true,
       components: { Header: './src/components/CafeHeader.astro', Footer: './src/components/CafeFooter.astro' },
-      description: 'Headless UI widget toolkit and XState-inspired actor runtime for Odin desktop apps.',
+      description: 'Headless UI widget toolkit and XState-inspired actor runtime for Odin apps on macOS and the web.',
       logo: {
         src: './src/assets/cnc.svg',
         alt: "Chocolate N Coffee",
@@ -53,7 +53,7 @@ export default defineConfig({
         starlightLlmsTxt({
           projectName: 'CNC UI',
           description:
-            'CNC is a headless desktop UI widget toolkit, adaptive Scaffold layout engine, and XState-inspired actor runtime written in Odin with AppKit and browser adapters.',
+            'CNC is a headless UI widget toolkit, adaptive Scaffold layout engine, and XState-inspired actor runtime written in Odin with AppKit and browser adapters.',
           promote: ['index*', 'getting-started/*', 'components/*'],
         }),
       ],
@@ -64,6 +64,7 @@ export default defineConfig({
           items: [
             { label: 'Introduction', slug: 'getting-started/introduction' },
             { label: 'Installation', slug: 'getting-started/installation' },
+            { label: 'Web with Astro', slug: 'guides/astro' },
             { label: 'Quickstart', slug: 'getting-started/quickstart' },
           ],
         },

@@ -1,0 +1,78 @@
+---
+title: Web with Astro
+description: Run the CNC playground with Moon, add Button and Calendar to Astro 7, or embed a compiled Odin app.
+---
+
+Try the [Calendar and Button demo](/astro/) to see two independent widgets
+share a page. For the full Workbench catalog, open the [playground](/playground/).
+
+## Run the site locally
+
+Install Moon 2.6.6, Bun 1.5, Python 3, Odin dev-2026-12 and `wasm-ld`.
+From the CNC repository root, run
+
+```sh
+bun install --cwd apps/web --frozen-lockfile
+moon run web:dev
+```
+
+Moon builds the widgets and the playground before starting Astro.
+Open [the local demo](http://localhost:4321/astro/). After editing Odin,
+run `moon run web:wasm` in another terminal and refresh the page.
+
+Use `moon run web:check` for diagnostics and `moon run web:build` to generate
+the static site in `apps/web/dist`.
+
+## Add widgets to an Astro 7 project
+
+The CNC site already links to `@cnc/astro`. For a separate project, build
+a local package from the CNC repository root. The package is not yet on npm.
+
+```sh
+moon run astro:build
+npm pack ./packages/astro
+```
+
+In your Astro project, run `bun add /path/to/cnc-astro-0.0.32.tgz` with
+the path to the generated file. It includes the browser runtime, fonts and
+compiled widgets. Add this example to `src/pages/booking.astro`.
+
+```astro
+---
+import { Button, Calendar } from '@cnc/astro';
+---
+<Calendar id="day" value="2026-12-24" />
+<Button id="confirm" label="Confirm date" />
+<output id="selection" aria-live="polite"></output>
+
+<script>
+  const day = document.querySelector<HTMLElement>('#day')!;
+  const selection = document.querySelector('output#selection')!;
+  day.addEventListener('cnc:change', () => {
+    selection.textContent = 'Selected ' + day.dataset.value;
+  });
+  document.querySelector('#confirm')!.addEventListener('cnc:press', () => {
+    selection.textContent = 'Confirmed ' + day.dataset.value;
+  });
+</script>
+```
+
+Open `/booking/` and select a date. The calendar updates `data-value`
+before emitting `cnc:change`. The button emits `cnc:press` when activated.
+Both widgets need browser JavaScript for interaction.
+
+## Embed an Odin app
+
+Run `tools/cnc build --target web --app counter` in the CNC repository.
+Copy `build/web/counter/cnc.wasm` to `public/counter.wasm` in your Astro
+project. Build the app and package from the same CNC revision.
+
+```astro
+---
+import { CncApp } from '@cnc/astro';
+---
+<CncApp src="/counter.wasm" label="Counter" height={520} backend="webgpu" />
+```
+
+Omit `backend` to use Canvas 2D. See [browser rendering](/architecture/theming-and-backends/#browser-rendering)
+for DOM and Canvas selection and WebGPU fallback.

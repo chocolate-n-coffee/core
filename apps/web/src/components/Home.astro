@@ -9,6 +9,8 @@ const captures = [
 ];
 const guides = [
   ['Create an app with the CLI', '/guides/cli/'],
+  ['Use CNC in Astro', '/guides/astro/'],
+  ['Try the Calendar and Button demo', '/astro/'],
   ['Inspect a frame with F12', '/guides/macos/#inspect-the-workspace'],
   ['Adapt a layout to the window', '/guides/storybook/'],
   ['Replay clicks and keystrokes', '/guides/macos/#replay-an-interaction'],
@@ -28,12 +30,12 @@ moon run workbench:run`;
   <section class="lead">
     <img class="emblem" src={logo.src} width="180" height="180" alt="" />
     <h1>Chocolate N Coffee</h1>
-    <p>A UI toolkit for building and testing desktop apps in Odin.</p>
+    <p>A UI toolkit for building apps in Odin for macOS and the web.</p>
     <div class="actions">
-      <a class="action primary" href="#start">Get started <Icon name="right-arrow" /></a>
+      <a class="action primary" href="/playground/">Try the playground <Icon name="right-arrow" /></a>
       <a class="action" href="/components/">Browse {samples.length} components</a>
     </div>
-    <small>v{version} · macOS preview · Metal</small>
+    <small>v{version} · <a href="#start">macOS Workbench</a> · <a href="/guides/astro/">Web with Astro</a></small>
   </section>
 
   <section class="panel" id="start">

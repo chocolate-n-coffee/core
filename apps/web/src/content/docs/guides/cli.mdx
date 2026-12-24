@@ -5,6 +5,12 @@ description: Generate standalone CNC workspaces with cnc create and detect OS-sp
 
 `apps/cli` builds the `cnc` executable, which embeds all CNC packages (`cnc_app`, `cnc_core`, `cnc_state`, `cnc_theme`, `cnc_ui`), starter templates, and Moonrepo configuration directly inside the binary using Odin's `#load`.
 
+## Build for the web
+
+From the CNC repository root, run `moon run web:dev` for the [Astro site](/guides/astro/).
+To build a standalone app, run `tools/cnc build --target web --app counter`.
+The output in `build/web/counter/` includes `cnc.wasm`, which you can embed with `CncApp`.
+
 ## Build and run `cnc create`
 
 ```sh
