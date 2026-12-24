@@ -1,0 +1,17 @@
+---
+import Host from './Host.astro';
+interface Props {
+  label: string;
+  id?: string;
+  class?: string;
+  variant?: 'default' | 'primary' | 'outline' | 'danger' | 'ghost';
+  disabled?: boolean;
+}
+const { label, variant = 'primary', ...rest } = Astro.props;
+if (!label?.trim() || new TextEncoder().encode(label).length > 8192) {
+  throw new Error('Button requires a label of 1–8192 UTF-8 bytes');
+}
+---
+<Host {...rest} widget="button" label={label} variant={variant} height={40}>
+  <button type="button" disabled>{label}</button>
+</Host>

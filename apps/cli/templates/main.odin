@@ -1,6 +1,5 @@
 package main
 
-import "core:os"
 import model "workspace"
 import app "cnc:cnc_app"
 import core "cnc:cnc_core"
@@ -11,14 +10,15 @@ Context :: app.Build_Context(model.Navigate)
 Widget :: app.Widget(model.Navigate)
 
 main :: proc() {
-	if !app.run(app.Application(model.Snapshot, model.Navigate, model.Command){
+	ok := app.run(app.Application(model.Snapshot, model.Navigate, model.Command){
 		title = PROJECT_TITLE,
 		preset = .Sidebar_To_Top,
 		initial = {page = .Overview},
 		reload_valid = proc(s: model.Snapshot) -> bool { return s.page==.Overview || s.page==.Notes },
 		update = model.transition,
 		view = workspace,
-	}) { os.exit(1) }
+	})
+	if !ok { panic("Could not start CNC") }
 }
 
 workspace :: proc(snapshot: model.Snapshot, ctx: ^Context) -> Widget {

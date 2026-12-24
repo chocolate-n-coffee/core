@@ -1,0 +1,25 @@
+{
+  "name": "@cnc/astro",
+  "version": "0.0.32",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./runtime": {
+      "types": "./src/runtime.d.ts",
+      "default": "./dist/runtime.js"
+    },
+    "./canvas": {
+      "types": "./src/canvas.d.ts",
+      "default": "./dist/canvas.js"
+    },
+    "./style.css": "./dist/runtime.css"
+  },
+  "files": [
+    "src",
+    "dist",
+    "README.md"
+  ],
+  "peerDependencies": {
+    "astro": "^7.2.10"
+  }
+}

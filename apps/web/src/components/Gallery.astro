@@ -1,15 +1,37 @@
 ---
 import samples from '../gallery.json';
-const sorted = [...samples].sort((a,b)=>a.name.localeCompare(b.name));
+import { gallerySections } from '../gallerySections';
+const bySlug = new Map(samples.map(sample => [sample.slug, sample]));
+// Most Workbench captures center a small control on an 810px canvas.
+const wide = new Set([
+  'calendar','card','carousel','chart','code-block','data-table','input','input-otp',
+  'message-scroller','progress','questionnaire','resizable','scroll-area','sidebar',
+  'table','textarea','trace','typography','inspector','rich-text-editor','code-editor','virtual-data-grid',
+]);
 ---
-<p>Browse {sorted.length} native examples. Each page includes light and dark captures, the Odin source and its API. Try them in <a href="/guides/macos/#open-the-native-gallery">Workbench</a>.</p>
 <p><a href="/playground/">Open interactive playground →</a></p>
 <div class="catalog not-content">
   <input type="search" placeholder="Find a component or API…" aria-label="Find a component"/>
-  <p aria-live="polite">{sorted.length} components</p>
-  <nav aria-label="Component directory">
-    {sorted.map(s=><a href={'/components/'+s.slug+'/'} data-api={s.api}>{s.name}<span aria-hidden="true">→</span></a>)}
-  </nav>
+  <p aria-live="polite">{samples.length} components</p>
+  {gallerySections.map(({label, slugs, id}) => (
+    <section>
+      <h2 id={id}>{label}</h2>
+      <nav aria-label={label}>
+        {slugs.map(slug => bySlug.get(slug)!).map(s => (
+          <a href={`/components/${s.slug}/`} data-api={s.api} data-name={s.name}>
+            <div class:list={['preview', {wide: wide.has(s.slug)}]}>
+              {['light','dark'].map(theme => (
+                <img class={theme} src={`/gallery/${s.slug}-${theme}.png`} alt=""
+                  width={s.width} height={s.height} loading="lazy" decoding="async" />
+              ))}
+            </div>
+            <strong>{s.name}</strong>
+            <span>{s.help}</span>
+          </a>
+        ))}
+      </nav>
+    </section>
+  ))}
 </div>
 <script>
   const entries = [...document.querySelectorAll<HTMLAnchorElement>('.catalog a')];
@@ -22,16 +44,37 @@ const sorted = [...samples].sort((a,b)=>a.name.localeCompare(b.name));
   const input=document.querySelector<HTMLInputElement>('.catalog input')!;
   input.oninput=()=>{
     const query=input.value.trim().toLowerCase();
-    for(const a of entries) a.hidden=!(a.textContent+' '+a.dataset.api).toLowerCase().includes(query);
+    for(const a of entries) a.hidden=!(a.dataset.name+' '+a.dataset.api).toLowerCase().includes(query);
+    for (const section of document.querySelectorAll<HTMLElement>('.catalog section')) {
+      section.hidden = !section.querySelector('a:not([hidden])');
+      const id = section.querySelector('h2')!.id;
+      const item = document.querySelector<HTMLElement>(`starlight-toc a[href="#${id}"]`)?.closest('li');
+      if (item) item.hidden = section.hidden;
+    }
     const n=entries.filter(a=>!a.hidden).length;
     document.querySelector('.catalog p')!.textContent=n?n+' of '+entries.length+' components':'No matches. Try “input” or “chart”.';
   };
   input.onkeydown=e=>{if(e.key==='Enter') entries.find(a=>!a.hidden)?.click()};
 </script>
 <style>
-  input{width:100%;border:1px solid var(--cnc-border);border-radius:2rem;padding:.75rem 1.25rem;color:var(--cnc-ink);background:var(--paper);font:inherit}
+  input{width:100%;border:1px solid var(--cnc-border);border-radius:.55rem;padding:.75rem 1.25rem;color:var(--cnc-ink);background:var(--paper);font:inherit}
   p{font-size:.85rem;margin:.7rem 0}
-  nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.65rem}
-  a:not([hidden]){display:flex;justify-content:space-between;align-items:center;padding:.85rem 1rem;background:var(--paper);border:1px solid var(--cnc-border);border-radius:9px;color:var(--cnc-ink);text-decoration:none}
-  a:hover{border-color:var(--rust)}span{color:var(--rust)}
+  .catalog{container-type:inline-size}
+  section{margin:2rem 0 3rem}
+  h2{scroll-margin-top:calc(var(--sl-nav-height) + 1.5rem);font-size:1.2rem;font-weight:600;margin:0 0 1rem;color:var(--cnc-ink)}
+  nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6rem 1.25rem}
+  nav a{color:var(--cnc-ink);text-decoration:none}
+  nav a[hidden],section[hidden]{display:none}
+  .preview{display:grid;place-items:center;grid-template-columns:minmax(0,1fr);aspect-ratio:1.9;
+    background:var(--wash);border-radius:12px;overflow:hidden;position:relative}
+  img{position:absolute;width:270%;max-width:none;height:auto;mix-blend-mode:multiply}
+  .wide img{width:94%;max-height:90%;object-fit:contain}
+  :global([data-theme=dark]) img{mix-blend-mode:lighten}
+  :global([data-theme=light]) .dark,:global([data-theme=dark]) .light{display:none}
+  strong{display:block;margin:.65rem 0 .2rem;font:600 1rem/1.4 var(--cnc-display)}
+  span{display:block;font-size:.875rem;line-height:1.5;color:var(--cnc-sub)}
+  a:is(:hover,:focus-visible){color:var(--cnc-accent)}
+  a:is(:hover,:focus-visible) .preview{outline:1px solid var(--cnc-accent)}
+  @container (width < 43rem){nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @container (width < 28rem){nav{grid-template-columns:1fr}}
 </style>

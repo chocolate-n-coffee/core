@@ -55,6 +55,7 @@ Widget :: struct($M: typeid) {
 	paint: Paint,
 	source: string,
 	retention: ^Subtree_Cache,
+	surface_hint: Surface_Hint,
 }
 
 @(private)

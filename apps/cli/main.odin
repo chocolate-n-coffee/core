@@ -16,9 +16,35 @@ directories := [?]string{
 	"packages/domain/sum_tree", "packages/domain/navigation", "packages/domain/text_editing", "packages/application",
 	"packages/cnc_app", "packages/cnc_core", "packages/cnc_state", "packages/cnc_theme",
 	"packages/cnc_ui", "packages/cnc_ui/assets", "packages/platform", "packages/platform/macos",
+	"packages/platform/macos/desktop", "packages/platform/sdl", "packages/platform/linux", "packages/platform/windows",
+}
+
+chart_files := [?]Template_File{
+	{"component.json", #load("../../packages/charts/component.json")},
+	{"meter.odin", #load("../../packages/charts/meter.odin")},
+}
+
+web_files := [?]Template_File{
+	{"packages/platform/web/build.py", #load("../../packages/platform/web/build.py")},
+	{"packages/platform/web/canvas.js", #load("../../packages/platform/web/canvas.js")},
+	{"packages/platform/web/canvas.odin", #load("../../packages/platform/web/canvas.odin")},
+	{"packages/platform/web/gpu.js", #load("../../packages/platform/web/gpu.js")},
+	{"packages/platform/web/host/app.odin", #load("../../packages/platform/web/host/app.odin")},
+	{"packages/platform/web/index.html", #load("../../packages/platform/web/index.html")},
+	{"packages/platform/web/platform.json", #load("../../packages/platform/web/platform.json")},
+	{"packages/platform/web/runtime.css", #load("../../packages/platform/web/runtime.css")},
+	{"packages/platform/web/runtime.js", #load("../../packages/platform/web/runtime.js")},
 }
 
 files := [?]Template_File{
+	{"packages/platform/macos/desktop/mac_darwin.odin", #load("../../packages/platform/macos/desktop/mac_darwin.odin")},
+	{"packages/platform/macos/desktop/services_darwin.odin", #load("../../packages/platform/macos/desktop/services_darwin.odin")},
+	{"packages/platform/sdl/services.odin", #load("../../packages/platform/sdl/services.odin")},
+	{"packages/platform/sdl/desktop.odin", #load("../../packages/platform/sdl/desktop.odin")},
+	{"packages/platform/linux/platform.json", #load("../../packages/platform/linux/platform.json")},
+	{"packages/platform/windows/platform.json", #load("../../packages/platform/windows/platform.json")},
+	{"packages/application/surface.odin", #load("../../packages/application/surface.odin")},
+	{"packages/platform/macos/platform.json", #load("../../packages/platform/macos/platform.json")},
 	{"packages/application/editors.odin", #load("../../packages/application/editors.odin")},
 	{"packages/application/messages.odin", #load("../../packages/application/messages.odin")},
 	{"packages/application/visuals.odin", #load("../../packages/application/visuals.odin")},
@@ -32,6 +58,7 @@ files := [?]Template_File{
 	{"packages/cnc_app/services_darwin.odin", #load("../../packages/cnc_app/services_darwin.odin")},
 	{"packages/domain/text_editing/document.odin", #load("../../packages/domain/text_editing/document.odin")},
 	{"packages/domain/sum_tree/tree.odin", #load("../../packages/domain/sum_tree/tree.odin")},
+	{"packages/cnc_app/host_fallback.odin", #load("../../packages/cnc_app/host_fallback.odin")},
 	{"packages/cnc_app/mac_darwin.odin", #load("../../packages/cnc_app/mac_darwin.odin")},
 	{"packages/cnc_app/preview.odin", #load("../../packages/cnc_app/preview.odin")},
 	{"packages/application/desktop.odin", #load("../../packages/application/desktop.odin")},
@@ -113,7 +140,7 @@ files := [?]Template_File{
 }
 
 VERSION :: "0.0.32"
-USAGE :: "Usage: cnc create [project-name] | doctor | build | dev [--native] | live | profile | click | type | record | replay | test | inspect | screenshot | bench | mcp | release | bundle [--app NAME]"
+USAGE :: "Usage: cnc create [project-name] | add charts | add --path DIRECTORY | platform add web|macos|linux|windows | doctor | build [--target web|macos|linux|windows] | dev [--native] [--target web|macos|linux|windows] | live | profile | click | type | record | replay | test | inspect | screenshot | bench | mcp | release | bundle [--app NAME]"
 
 main :: proc() {
 	os.exit(run(os.args[1:]))
@@ -125,6 +152,43 @@ run :: proc(args: []string) -> int {
 		return 0
 	}
 	if args[0] == "--version" { fmt.println(VERSION); return 0 }
+	if args[0] == "add" && (len(args)<2 || args[1]!="--path") {
+		if len(args) != 2 || args[1] != "charts" || !os.exists("packages/application/surface.odin") {
+			fmt.eprintln("Usage: cnc add charts in a CNC project with platform contract v1")
+			return 2
+		}
+		if os.exists("packages/charts/meter.odin") { return 0 }
+		if !install("packages/charts",nil,chart_files[:]) { return 1 }
+		return 0
+	}
+	if args[0] == "platform" {
+		if len(args) != 3 || args[1] != "add" || (args[2] != "web" && args[2] != "macos" && args[2] != "linux" && args[2] != "windows") {
+			fmt.eprintln("Usage: cnc platform add web|macos|linux|windows")
+			return 2
+		}
+		if !os.exists("packages/application/surface.odin") {
+			fmt.eprintln("cnc: expected a project with platform contract v1")
+			return 1
+		}
+		root := strings.concatenate({"packages/platform/", args[2]}, context.temp_allocator)
+		if os.exists(root) {
+			fmt.eprintln("cnc: platform directory exists, leaving it unchanged:", root)
+			return 1 if !os.exists(strings.concatenate({root,"/platform.json"},context.temp_allocator)) else 0
+		}
+		selected := make([dynamic]Template_File,0,16,context.temp_allocator)
+		source := web_files[:] if args[2]=="web" else files[:]
+		for entry in source {
+			if strings.has_prefix(entry.path,root) {
+				append(&selected, Template_File{entry.path[len(root)+1:],entry.contents})
+			}
+		}
+		subdirs := []string{"host"}
+		if args[2]=="macos" { subdirs=[]string{"desktop"} }
+		if args[2]=="linux" || args[2]=="windows" { subdirs=nil }
+		if !install(root,subdirs,selected[:]) { return 1 }
+		fmt.println("Installed",args[2])
+		return 0
+	}
 	if args[0] != "create" {
 		command := make([dynamic]string, 0, len(args)+4, context.temp_allocator)
 		append(&command, "python3", "-c", #load("desktop.py", string), VERSION)
@@ -183,12 +247,16 @@ valid_name :: proc(name: string) -> bool {
 }
 
 create :: proc(name: string) -> bool {
+	return install(name,directories[:],files[:])
+}
+
+install :: proc(name: string, dirs: []string, entries: []Template_File) -> bool {
 	if err := os.make_directory(name); err != nil {
 		report(name, err)
 		return false
 	}
 	// Only paths created by this invocation are eligible for cleanup.
-	created: [len(directories) + len(files) + 1]string
+	created := make([]string,len(dirs)+len(entries)+1,context.temp_allocator)
 	created[0] = name
 	count := 1
 	done := false
@@ -198,7 +266,7 @@ create :: proc(name: string) -> bool {
 		}
 	}
 
-	for dir in directories {
+	for dir in dirs {
 		path := strings.concatenate({name, "/", dir}, context.temp_allocator)
 		if err := os.make_directory(path); err != nil {
 			report(path, err)
@@ -207,7 +275,7 @@ create :: proc(name: string) -> bool {
 		created[count] = path
 		count += 1
 	}
-	for entry in files {
+	for entry in entries {
 		path := strings.concatenate({name, "/", entry.path}, context.temp_allocator)
 		handle, open_err := os.open(path, {.Write, .Create, .Excl})
 		if open_err != nil {

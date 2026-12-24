@@ -74,3 +74,32 @@ dispatch :: proc(session: ^app.Session($M),kind: int,x,y,dy: f32,key,mods,n: int
 	}
 	return app.input_session(session,input)
 }
+
+// Both the gallery and standalone host use this same presentation ABI.
+foreign browser {
+	node :: proc "c" (id,parent: u64, kind,hint: int, x,y,w,h,cx,cy,cw,ch,size,value: f32,
+		label: rawptr,n: int, placeholder: rawptr,pn: int, flags: int, step: f32, limit: int,
+		fill,ink,border: u32, radius: f32, help: rawptr,hn: int) -> bool ---
+}
+
+presenter :: proc($M: typeid) -> proc(app.Surface_Node(M)) -> bool {
+	return proc(info: app.Surface_Node(M)) -> bool {
+		item,r,clip := info.item,info.bounds,info.clip
+		flags := int(info.enabled) | int(item.selected)<<1 | int(item.multiline)<<2 |
+			int(item.paint!=nil)<<3 | int(item.wrap)<<4 | int(info.modal)<<5 |
+			int(info.shade)<<6 | int(info.blocked)<<7 | int(info.popup)<<8 |
+			int(item.box.scroll)<<9 | int(item.on_reorder!=nil)<<10 |
+			int(item.on_context!=nil)<<11 | int(item.code)<<12
+		return node(u64(info.id),u64(info.parent),int(item.kind),int(item.surface_hint),
+			r.x,r.y,r.w,r.h,clip.x,clip.y,clip.w,clip.h,item.font_size,item.value,
+			raw_data(item.label),len(item.label),raw_data(item.placeholder),len(item.placeholder),
+			flags,item.step,item.digit_limit,transmute(u32)info.look.fill,transmute(u32)info.look.ink,
+			transmute(u32)info.look.border,info.look.radius,raw_data(item.hint),len(item.hint))
+	}
+}
+
+action :: proc(session: ^app.Session($M), id: core.ID, n: int, value: f32) -> bool {
+	if n == -2 { return app.set_control_value(session,id,value) }
+	if n == -1 { return app.click(session,id) }
+	return app.replace_text(session,id,input_text(n))
+}

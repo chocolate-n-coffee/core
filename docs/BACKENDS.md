@@ -154,20 +154,38 @@ multi-display transitions still need manual testing.
 
 ## Browser and WebGPU evaluation
 
-The [browser checks](../tools/verify_web.cjs) exercised 80 examples in both
-themes in local headless Chromium. They check for nonblank canvases, a button
-state change, text input and the component documentation embed. Across 163
-draws, the median time inside the WebAssembly draw call and Canvas 2D bridge
-was 0.1 ms and the 95th percentile was 0.5 ms. This excludes deferred browser
-rasterization, compositing, frame scheduling, readback and initial module load.
+[Gallery checks](../tools/verify_web.cjs) exercise all 80 samples in both
+themes in the hybrid host and the original Canvas 2D host. They check
+visible content and representative interactions including text composition,
+OTP filtering, keyboard tabs, drag reorder, resizing, dialog focus, menus,
+virtual scrolling and charts. They do not exercise every action in each
+sample. The [standalone checks](../tools/verify_platform.cjs) cover device
+loss, keyboard activation of a drawn button, a nested HTML editor,
+multiple instances and teardown.
 
-Chromium exposed the WebGPU API but returned no adapter in this environment.
-Keep Canvas 2D as the working browser renderer. There is no hardware WebGPU
-comparison here. Reassess on a GPU-enabled browser with sustained animation
-and scrolling before adding another rendering backend.
+On 24 December 2026, Chrome for Testing 159.0.8154.6 reported Apple Metal 3
+with fallback disabled. Both the counter and gallery could render through
+WebGPU. The default Chromium headless shell did not expose this hardware
+adapter. CI requests software WebGPU separately from the forced denial test.
 
-The playground exposes parameters and read-only Odin snippets for the
-compiled examples. It does not compile arbitrary source. Browser file selection
-returns a name only. Canvas controls do not yet expose a full DOM accessibility
-tree. Safari, Firefox, mobile IME and cross-browser clipboard behavior remain
-unverified.
+The [counter benchmark](../tools/bench_web.cjs) runs at 640 × 540 CSS pixels
+and device scale 2. It changes the counter once per animation frame with
+preview enabled, discards 12 warm-up updates and measures 120 updates.
+All values below are milliseconds except the final column.
+
+| Backend | Frame median | Frame p95 | Click to DOM median | Click to DOM p95 | Frames over 25 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Canvas 2D | 16.7 | 16.8 | 16.7 | 17.7 | 0 |
+| WebGPU | 16.7 | 16.8 | 16.6 | 17.6 | 0 |
+
+The mean absolute channel difference across the preview screenshot was
+0.008 on a 0–255 scale. Timings include animation frame scheduling and
+measure up to the DOM update. They exclude final display latency. The
+workload fits the refresh interval on both paths. Keep Canvas 2D as the
+default until sustained chart and diagram workloads justify a change.
+The WebGPU renderer reuses its device, pipeline, buffers and unchanged
+text atlases. Device loss replaces the canvas and keeps the actor alive.
+
+The playground uses compiled examples and a read-only source panel.
+Test physical IME input, assistive technology, clipboard behavior and other
+browsers separately before making compatibility claims.

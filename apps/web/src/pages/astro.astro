@@ -1,0 +1,65 @@
+---
+import {Button, Calendar} from '@cnc/astro';
+const initial='2026-12-24';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Astro components · CNC</title>
+    <link rel="icon" href="/cafe/favicon.svg" />
+  </head>
+  <body>
+    <main>
+      <nav><a href="/">Chocolate N Coffee</a><a href="/playground/">Playground →</a></nav>
+      <header>
+        <code>@cnc/astro</code>
+        <h1>Pick a date</h1>
+        <p>Choose a day on the calendar and confirm it with the button.</p>
+      </header>
+      <section>
+        <Calendar id="day" label="Choose a date" value={initial} />
+        <div class="selection">
+          <small>Selected date</small>
+          <output id="date" aria-live="polite">{initial}</output>
+          <Button id="confirm" label="Confirm date" />
+          <p id="status" role="status"></p>
+        </div>
+      </section>
+      <details open>
+        <summary>Astro source</summary>
+        <pre><code>{`---
+import { Button, Calendar } from '@cnc/astro';
+---
+<Calendar id="day" value="2026-12-24" />
+<Button id="confirm" label="Confirm date" />`}</code></pre>
+      </details>
+    </main>
+    <script>
+      const date=document.querySelector<HTMLOutputElement>('#date')!;
+      const status=document.querySelector('#status')!;
+      document.querySelector('#day')!.addEventListener('cnc:change',event=>{
+        date.value=(event as CustomEvent<{value:string}>).detail.value;
+        status.textContent='';
+      });
+      document.querySelector('#confirm')!.addEventListener('cnc:press',()=>{
+        status.textContent='Confirmed for '+date.value;
+      });
+    </script>
+    <style>
+      :global(body){margin:0;background:#faf8f4;color:#352620;font:16px/1.5 system-ui,sans-serif}
+      main{max-width:800px;margin:auto;padding:0 5vw 3rem}
+      nav,section{display:flex;justify-content:space-between;align-items:center}
+      nav{padding:1.4rem 0;border-bottom:1px solid #ded6ca;font-weight:600;font-size:.9rem}
+      a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
+      header{margin:3rem 0 1.7rem}header code,small{color:#845330}
+      h1{font:500 clamp(2.6rem,6vw,4rem)/1.1 Georgia,serif;letter-spacing:-.04em;margin:.5rem 0}
+      p{margin:0;color:#6d6057}section{gap:2rem;padding:1.5rem;background:white;border:1px solid #e5ded5;border-radius:18px}
+      .selection{flex:1;min-width:13rem}small{font-weight:600}output{display:block;font-size:1.8rem;font-variant-numeric:tabular-nums;margin:.25rem 0 1rem}
+      #status{font-size:.85rem;min-height:1.5rem;margin-top:1rem;color:#266246}
+      details{margin-top:2rem}summary{font-weight:600;cursor:pointer}pre{padding:1.4rem;border-radius:12px;overflow:auto;background:#302621;color:#fff1df;font-size:.87rem}
+      @media(max-width:680px){section{flex-direction:column;padding:.7rem;gap:.5rem}.selection{align-self:stretch;padding:1rem}header{margin-top:2rem}}
+    </style>
+  </body>
+</html>

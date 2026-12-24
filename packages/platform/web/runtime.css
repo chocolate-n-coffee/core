@@ -1,0 +1,19 @@
+.cnc-surface{position:relative;overflow:hidden;isolation:isolate;font:16px/1.25 "CNC Atkinson",sans-serif;background:#fafafa;color:#25232a;color-scheme:light}
+.cnc-surface.dark{background:#14171d;color:#f4f6fa;color-scheme:dark}
+.cnc-surface>*{position:absolute;box-sizing:border-box;margin:0;padding:0;font:inherit;overflow:hidden;border:0;min-width:0;min-height:0;max-width:none;letter-spacing:normal}
+.cnc-surface>:is(button,input,textarea){border:1px solid transparent;padding:3px 8px}
+.cnc-surface>button{cursor:pointer;white-space:nowrap;text-overflow:ellipsis}
+.cnc-surface>button:hover:not(:disabled){filter:brightness(.95)}
+.cnc-surface>button:active{transform:translateY(1px)}
+.cnc-surface :focus-visible{outline:2px solid #548df5;outline-offset:-2px}
+.cnc-surface>:is(label,span){display:flex;align-items:center;gap:8px;white-space:pre}
+.cnc-surface>label input{margin:0}
+.cnc-surface>:is(div,span,hr){pointer-events:none}
+.cnc-surface>[data-kind=Badge]{justify-content:center}
+.cnc-surface>[data-kind=Divider]{pointer-events:auto;cursor:col-resize;touch-action:none}
+.cnc-surface>textarea{resize:none}
+.cnc-surface>[data-code]{font-family:monospace}
+.cnc-surface>[data-proxy]{opacity:0;pointer-events:none}
+.cnc-surface>[data-proxy]:focus-within{opacity:1;pointer-events:auto}
+.cnc-surface>[data-shade]{box-shadow:0 0 0 200vmax #10131d66;clip-path:none!important}
+.cnc-surface>[data-scroll]{pointer-events:auto;touch-action:pan-x}

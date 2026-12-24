@@ -89,11 +89,9 @@ run :: proc(spec: Application($S, $M, $C)) -> bool {
 		ready = proc(user: rawptr, host: ^ui.Surface) {
 			current := cast(^Desktop(S, M, C))user
 			current.host = host
-			when ODIN_OS == .Darwin {
-				configure_window(host, current.app.window_name, current.app.transparent_titlebar)
-				if current.app.view_menu { current.menu = install_view_menu() }
-				if current.app.tray { current.tray = ui.install_tray(host, current.app.title) }
-			}
+			spec := &current.app
+			current.menu,current.tray = desktop_ready(host,spec.title,spec.window_name,
+				spec.transparent_titlebar,spec.view_menu,spec.tray)
 			current.start = ui.ticks_ms()
 			when #config(CNC_DEV,false) { live_poll(current) }
 			current.session.services.user = host
@@ -103,7 +101,7 @@ run :: proc(spec: Application($S, $M, $C)) -> bool {
 			current := cast(^Desktop(S, M, C))user
 			if current.panel_host != nil { ui.close_surface(current.panel_host) }
 			ui.destroy_tray(&current.tray)
-			when ODIN_OS == .Darwin { remove_view_menu(current.menu) }
+			desktop_stop(current.menu)
 		},
 		frame = proc(user: rawptr, canvas: ^ui.Canvas, viewport: core.Rect) {
 			current := cast(^Desktop(S, M, C))user
@@ -115,10 +113,10 @@ run :: proc(spec: Application($S, $M, $C)) -> bool {
 			if custom, ok := (app.dark if dark else app.light).?; ok { tokens = custom }
 			current.tokens = tokens
 			current.session.clock = {ui.ticks_ms() - current.start, app.reduced_motion}
-			when ODIN_OS == .Darwin { current.session.clock.reduced_motion ||= reduce_motion() }
+			current.session.clock.reduced_motion ||= desktop_reduced_motion()
 			application.draw_session(&current.session, current.actor.snapshot, app.view, tokens, viewport)
-			when ODIN_OS == .Darwin {
-				if app.accessibility { publish_accessibility(current.host, application.inspect(&current.session)) }
+			if app.accessibility {
+				desktop_accessibility(current.host, application.inspect(&current.session))
 			}
 			when #config(CNC_DEV, false) {
 				if current.debug { debug_overlay(current, canvas, viewport) }
@@ -183,8 +181,8 @@ sync_panel :: proc(d: ^Desktop($S,$M,$C)) {
 			ui.bind_canvas(&s.canvas, canvas)
 			s.clock = current.session.clock
 			application.draw_session(s,current.actor.snapshot,current.app.panel.view,current.tokens,bounds)
-			when ODIN_OS == .Darwin {
-				if current.app.accessibility { publish_accessibility(current.panel_host,application.inspect(s)) }
+			if current.app.accessibility {
+				desktop_accessibility(current.panel_host,application.inspect(s))
 			}
 			if inspect := current.app.panel.inspect_frame; inspect != nil {
 				inspect(current.app.user, s.profile, application.inspect(s))

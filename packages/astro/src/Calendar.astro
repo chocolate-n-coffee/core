@@ -1,0 +1,18 @@
+---
+import Host from './Host.astro';
+interface Props {
+  value?: string;
+  label?: string;
+  id?: string;
+  class?: string;
+  disabled?: boolean;
+}
+const { value = new Date().toISOString().slice(0,10), label = 'Calendar', ...rest } = Astro.props;
+if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000') ||
+    !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0,10) !== value) {
+  throw new Error('Calendar expects a valid YYYY-MM-DD date');
+}
+---
+<Host {...rest} widget="calendar" label={label} value={value} height={330}>
+  <time datetime={value}>{value}</time>
+</Host>

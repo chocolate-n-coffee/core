@@ -1,0 +1,32 @@
+---
+import '../dist/runtime.css';
+interface Props {
+  widget: 'button' | 'calendar' | 'app';
+  label: string;
+  height: number;
+  id?: string;
+  class?: string;
+  src?: string;
+  value?: string;
+  disabled?: boolean;
+  variant?: string;
+  backend?: string;
+}
+const { widget, label, height, id, class: className, src, value, disabled, variant, backend } = Astro.props;
+---
+<cnc-astro-host id={id} class={className} data-widget={widget} data-label={label}
+  data-src={src} data-value={value} data-disabled={disabled ? 'true' : undefined}
+  data-variant={variant} data-backend={backend} style={{height: height+'px'}}>
+  <div data-cnc-fallback><slot /></div>
+</cnc-astro-host>
+<style>
+  @font-face {font-family:'CNC Atkinson';src:url('../dist/cnc-font.ttf')}
+  cnc-astro-host {display:block; width:100%}
+  cnc-astro-host[data-widget=button] {display:inline-block; width:auto; min-width:7rem; vertical-align:middle}
+  cnc-astro-host[data-widget=calendar] {max-width:24rem}
+  [data-cnc-fallback] {padding-inline:1rem; font:16px 'CNC Atkinson',sans-serif; visibility:hidden; height:0; overflow:hidden}
+  cnc-astro-host:not([data-ready]) [data-cnc-fallback] {visibility:visible;height:auto}
+</style>
+<script>
+  import './element.js';
+</script>

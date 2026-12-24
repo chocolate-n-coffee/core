@@ -1,0 +1,13 @@
+{
+  "Buttons & actions": ["button", "button-group", "command", "toggle", "toggle-group"],
+  "Forms & inputs": ["checkbox", "combobox", "field", "input", "input-group", "input-otp", "label", "native-select", "radio-group", "select", "slider", "switch", "textarea"],
+  "Dates & pickers": ["calendar", "color-picker", "date-picker", "file-picker"],
+  "Navigation & menus": ["breadcrumb", "context-menu", "dropdown-menu", "menubar", "navigation-menu", "pagination", "sidebar", "tab-bar", "tabs"],
+  "Layout & containers": ["accordion", "aspect-ratio", "card", "carousel", "collapsible", "direction", "resizable", "scroll-area", "separator"],
+  "Dialogs & overlays": ["alert-dialog", "dialog", "drawer", "hover-card", "popover", "sheet", "tooltip"],
+  "Feedback & status": ["alert", "badge", "empty", "progress", "skeleton", "spinner", "toast"],
+  "Data & charts": ["chart", "data-table", "item", "property-grid", "table", "tree-view", "virtual-data-grid"],
+  "Content & editors": ["avatar", "code-block", "code-editor", "icons", "kbd", "marker", "rich-text-editor", "typography"],
+  "Chat & messages": ["attachment", "bubble", "message", "message-scroller", "questionnaire", "trace"],
+  "Desktop tools": ["dock-panel", "inspector", "status-bar", "titlebar", "toolbar"]
+}

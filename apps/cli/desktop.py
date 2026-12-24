@@ -1,4 +1,4 @@
-"""macOS project commands embedded into the CNC executable."""
+"""Project and platform commands embedded into the CNC executable."""
 import argparse
 import json
 import os
@@ -295,16 +295,104 @@ def operate(name, opts):
     print(json.dumps(result, indent=2))
 
 
+def component_sources(folder):
+    info = json.loads((folder / "component.json").read_text())
+    if not isinstance(info, dict) or info.get("contract") != 1 or info.get("id") != folder.name:
+        raise ValueError(f"Incompatible component manifest in {folder}")
+    if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*", folder.name):
+        raise ValueError("Invalid component package name")
+    sources = info.get("files")
+    if not isinstance(sources, list) or not sources:
+        raise ValueError("Expected a nonempty list of component files")
+    for name in sources:
+        if not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+[.]odin", name):
+            raise ValueError("Expected an Odin filename in component manifest")
+        if (folder/name).is_symlink() or not (folder/name).is_file():
+            raise ValueError(f"Missing regular component file {name}")
+    if len(sources) != len(set(sources)):
+        raise ValueError("Duplicate component filename")
+    return sources
+
+
+def add_local(folder):
+    packages = Path("packages")
+    if not (packages / "application/surface.odin").is_file():
+        raise ValueError("Expected a CNC project with platform contract v1")
+    folder = folder.resolve()
+    sources = component_sources(folder)
+    dest = packages / folder.name
+    if dest.exists():
+        raise ValueError(f"Package already exists at {dest}")
+    with tempfile.TemporaryDirectory(dir=packages) as tmp:
+        staged = Path(tmp) / folder.name
+        staged.mkdir()
+        for name in ["component.json", *sources]:
+            shutil.copyfile(folder / name, staged / name)
+        component_sources(staged)
+        staged.rename(dest)
+    print("Installed", dest)
+
+
+def check_platform(target):
+    root = Path("packages/platform") / target
+    path = root / "platform.json"
+    if not path.exists():
+        raise ValueError(f"Missing {target} platform. Run cnc platform add {target}")
+    manifest = json.loads(path.read_text())
+    if manifest.get("id") != target or manifest.get("contract") != 1:
+        raise ValueError(f"Incompatible {target} platform. Expected contract v1")
+    if not isinstance(manifest.get("files"),list) or not isinstance(manifest.get("tools"),list):
+        raise ValueError(f"Invalid {target} platform manifest")
+    for source in manifest["files"]:
+        if not (root / source).is_file():
+            raise ValueError(f"Incomplete {target} platform, missing {source}")
+    for tool in manifest["tools"]:
+        if not shutil.which(tool):
+            raise ValueError("Missing " + tool)
+    return root
+
+
+def web_target(name, command, root):
+    if name == "workbench" and Path("apps/workbench/browser_js.odin").is_file():
+        raise ValueError("Build the Workbench gallery with moon run web:build")
+    out = BUILD / "web" / name
+    run(sys.executable, root / "build.py", Path("apps") / name, out)
+    print(out, flush=True)
+    if command == "dev":
+        run(sys.executable, "-m", "http.server", "8080", "--bind", "127.0.0.1", "--directory", out)
+
+
 def main():
+    if sys.argv[1:3] == ["add", "--path"]:
+        if len(sys.argv) != 4:
+            raise ValueError("Usage: cnc add --path DIRECTORY")
+        return add_local(Path(sys.argv[3]))
     parser = argparse.ArgumentParser(prog="cnc")
     parser.add_argument("command", choices="doctor build dev test inspect screenshot mcp bundle release bench live profile record replay click type".split())
     parser.add_argument("steps", nargs="*")
-    parser.add_argument("--app", default="app" if Path("apps/app").exists() else "workbench")
+    parser.add_argument("--app")
     parser.add_argument("--native", action="store_true")
+    parser.add_argument("--target", choices=("macos", "web", "linux", "windows"))
     opts = parser.parse_intermixed_args()
+    default = "counter" if opts.target == "web" else "workbench"
+    opts.app = opts.app or ("app" if Path("apps/app").exists() else default)
     name, command = opts.app, opts.command
     if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_-]*", name):
         parser.error("Invalid app name")
+    if command in ("build", "dev", "bundle", "release"):
+        for manifest in Path("packages").glob("*/component.json"):
+            component_sources(manifest.parent)
+    if opts.target:
+        if command not in ("build", "dev") or opts.native or opts.steps:
+            parser.error("Use --target with build or dev and an optional --app")
+        root = check_platform(opts.target)
+        if opts.target == "web":
+            return web_target(name, command, root)
+        if opts.target in ("linux", "windows"):
+            if sys.platform != {"linux":"linux", "windows":"win32"}[opts.target]:
+                parser.error(f"Build {opts.target} on its native host with SDL3 and SDL3_ttf")
+        elif not NATIVE_MAC:
+            parser.error("The macos target requires macOS with the native backend enabled")
     if command == "doctor":
         for tool in ("odin", "codesign", "install_name_tool", "otool"):
             path = shutil.which(tool)

@@ -42,7 +42,8 @@ destroy_session :: proc(session: ^Session($M)) {
 }
 
 draw_session :: proc(session: ^Session($M), snapshot: $S, view: proc(S, ^Build_Context(M)) -> Widget(M),
-	tokens: theme.Theme, viewport: core.Rect) {
+	tokens: theme.Theme, viewport: core.Rect,
+	present: proc(Surface_Node(M)) -> bool = nil) {
 	start := time.tick_now()
 	mem.dynamic_arena_reset(&session.arena)
 	session.frame_number += 1
@@ -59,7 +60,11 @@ draw_session :: proc(session: ^Session($M), snapshot: $S, view: proc(S, ^Build_C
 	nav.sync_focus(&session.navigation, frame.controls[:], frame.modal, frame.scaffold, &frame.shell)
 	sync_field_focus(session)
 	layout := time.tick_since(start)
-	paint_frame(&session.frame, viewport, tokens, session.navigation.scene.interaction)
+	if present == nil {
+		paint_frame(&session.frame, viewport, tokens, session.navigation.scene.interaction)
+	} else {
+		present_nodes(session, present)
+	}
 	session.profile = {session.frame_number, len(frame.nodes), len(frame.controls),
 		session.retained.hits, session.retained.misses, frame.layout_reused, frame.paint_reused, session.rows.hits, session.rows.recycled,
 		layout, time.tick_since(start) - layout}

@@ -30,5 +30,23 @@ jobs:
           python3 packages/platform/macos/build.py build apps/workbench -define:CNC_DEV=true -out:build/gallery
           if otool -L build/gallery | grep -i SDL; then exit 1; fi
           python3 tools/verify_gallery.py
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+      - name: Check standalone web, platform installation and fallback
+        run: |
+          npm install --prefix "$RUNNER_TEMP/cnc-browser" --ignore-scripts playwright-core@1.62.1
+          export NODE_PATH="$RUNNER_TEMP/cnc-browser/node_modules"
+          node "$NODE_PATH/playwright-core/cli.js" install chromium-headless-shell
+          build/cnc build --target web --app counter
+          CNC_BROWSER_TEST=1 python3 tools/verify_targets.py
+          node tools/verify_platform.cjs
+          CNC_GPU_TEST=1 node tools/verify_platform.cjs
+          npm install --prefix "$RUNNER_TEMP/cnc-moon" @moonrepo/cli@2.6.6
+          export PATH="$RUNNER_TEMP/cnc-moon/node_modules/.bin:$PATH"
+          bun install --cwd apps/web --frozen-lockfile
+          moon run web:build
+          node tools/verify_astro.cjs
+          node tools/verify_web.cjs
       - name: Verify local bundle
         run: build/cnc release

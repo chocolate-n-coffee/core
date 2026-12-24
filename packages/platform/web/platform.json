@@ -1,0 +1,1 @@
+{"id":"web","contract":1,"tools":["odin","python3"],"files":["build.py","canvas.odin","host/app.odin","canvas.js","index.html","runtime.css", "runtime.js","gpu.js"]}

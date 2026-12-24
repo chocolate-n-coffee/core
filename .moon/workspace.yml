@@ -5,3 +5,4 @@ projects:
   storybook: apps/storybook
   web: apps/web
   workbench: apps/workbench
+  astro: packages/astro

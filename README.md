@@ -36,6 +36,29 @@ builds. A source change restarts the app and resets its state.
 See the [phase report](docs/ROADMAP.md) and [macOS guide](apps/web/src/content/docs/guides/macos.mdx).
 Other platform backends remain in the source tree and are outside this preview.
 
+## Astro components
+
+The [@cnc/astro package](packages/astro/README.md) exports Button, Calendar
+and CncApp. Run `moon run web:dev` and visit [the demo](http://localhost:4321/astro/).
+Run `moon run web:wasm` to rebuild only the compiler outputs or
+`moon run web:build` to build the entire documentation site.
+
+## Standalone web preview
+
+Build the [shared counter](apps/counter/main.odin) with Odin and wasm-ld.
+The [web host](docs/PLATFORMS.md) uses DOM controls by default and supports
+Canvas subtrees with optional WebGPU rendering.
+
+```sh
+tools/cnc build --target web --app counter
+tools/cnc dev --target web --app counter
+```
+
+Open http://127.0.0.1:8080/ and enable **Show preview** to try the mixed
+renderer. The documentation gallery shares the hybrid host. Append
+`?surface=canvas` to the playground URL for the original Canvas 2D renderer
+or `?backend=webgpu` to request WebGPU for drawn subtrees.
+
 ## Run the examples
 
 [Inkwell](examples/inkwell/README.md) pairs a macOS writing client with an
@@ -87,7 +110,7 @@ contains the framework source, fonts, shaders, and Moon configuration.
 | [cnc_state](packages/cnc_state) | Typed actors, event queues, observers, and parent–child lifecycle |
 | [cnc_theme](packages/cnc_theme) | Light and dark tokens, variants, and custom painters. The app can follow changes to the system theme |
 | [cnc_ui](packages/cnc_ui) | Shared surface contracts, mailbox, timers, canvas ports and fallback SDL implementation |
-| [platform](packages/platform) | macOS AppKit, Core Text and Metal adapters, browser Canvas 2D bindings |
+| [platform](packages/platform) | macOS AppKit, Core Text and Metal adapters, browser DOM, Canvas 2D and WebGPU hosts |
 
 Domain packages own the rules for their state. For example, navigation
 remembers the previous focus while a modal is open and emits a control

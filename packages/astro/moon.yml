@@ -1,0 +1,16 @@
+language: typescript
+layer: library
+tasks:
+  build:
+    command: ../../tools/with-odin
+    args: [python3, ../platform/web/build.py, odin, dist, --library]
+    inputs:
+      - odin/**/*.odin
+      - /packages/application/**/*.odin
+      - /packages/cnc_*/**/*.odin
+      - /packages/cnc_ui/assets/**/*
+      - /packages/domain/**/*.odin
+      - /packages/platform/web/**/*
+      - /tools/with-odin
+    outputs:
+      - dist

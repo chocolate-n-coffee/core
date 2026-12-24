@@ -1,46 +1,17 @@
 package cnc_ui
 
-import sdl "vendor:sdl3"
+import desktop "cnc:platform/sdl"
 
-ticks_ms :: proc() -> u64 { return sdl.GetTicks() }
-ticks_ns :: proc() -> u64 { return sdl.GetTicksNS() }
+ticks_ms :: desktop.ticks_ms
+ticks_ns :: desktop.ticks_ns
+KEY_F12 :: desktop.KEY_F12
+Tray :: desktop.Tray
+destroy_tray :: desktop.destroy_tray
 
 surface_refresh_rate :: proc(host: ^Surface) -> f32 {
-	mode := sdl.GetCurrentDisplayMode(sdl.GetDisplayForWindow(host.window))
-	if mode == nil || mode.refresh_rate <= 0 { return 60 }
-	return mode.refresh_rate
-}
-
-KEY_F12 :: u32(sdl.K_F12)
-
-Tray :: struct {
-	handle: ^sdl.Tray,
-}
-
-destroy_tray :: proc(tray: ^Tray) {
-	if tray.handle != nil { sdl.DestroyTray(tray.handle) }
-	tray.handle = nil
+	return desktop.surface_refresh_rate(host.window)
 }
 
 install_tray :: proc(host: ^Surface, title: cstring) -> Tray {
-	icon := sdl.CreateSurface(20,20,.RGBA8888)
-	if icon == nil { return {} }
-	defer sdl.DestroySurface(icon)
-	_ = sdl.FillSurfaceRect(icon,nil,0)
-	for rect in ([3]sdl.Rect{{2,11,4,7},{8,6,4,12},{14,2,4,16}}) {
-		r := rect
-		_ = sdl.FillSurfaceRect(icon,&r,sdl.MapSurfaceRGB(icon,72,136,228))
-	}
-	tray := sdl.CreateTray(icon,title)
-	if tray == nil { return {} }
-	menu := sdl.CreateTrayMenu(tray)
-	if menu == nil { sdl.DestroyTray(tray); return {} }
-	item := sdl.InsertTrayEntryAt(menu,-1,"Show window",sdl.TRAYENTRY_BUTTON)
-	if item == nil { sdl.DestroyTray(tray); return {} }
-	sdl.SetTrayEntryCallback(item,proc "c" (user: rawptr, _: ^sdl.TrayEntry) {
-		window := cast(^sdl.Window)user
-		_ = sdl.RestoreWindow(window)
-		_ = sdl.RaiseWindow(window)
-	},host.window)
-	return {tray}
+	return desktop.install_tray(host.window,title)
 }

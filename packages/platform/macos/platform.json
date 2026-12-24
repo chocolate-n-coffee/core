@@ -1,0 +1,24 @@
+{
+  "id": "macos",
+  "contract": 1,
+  "tools": [
+    "odin",
+    "clang"
+  ],
+  "files": [
+    "build.py",
+    "canvas.odin",
+    "host.odin",
+    "host.m",
+    "input.odin",
+    "metal.m",
+    "paint.h",
+    "paint.m",
+    "labels.m",
+    "services.odin",
+    "drawable.m",
+    "view.h",
+    "desktop/mac_darwin.odin",
+    "desktop/services_darwin.odin"
+  ]
+}

@@ -1,0 +1,14 @@
+---
+import Host from './Host.astro';
+interface Props {
+  src: string;
+  label: string;
+  height?: number;
+  backend?: 'canvas2d' | 'webgpu';
+  id?: string;
+  class?: string;
+}
+const { src, label, height = 480, ...rest } = Astro.props;
+if (!src || !label || !Number.isFinite(height) || height <= 0) throw new Error('Invalid CncApp props');
+---
+<Host {...rest} widget="app" src={src} label={label} height={height}><slot /></Host>

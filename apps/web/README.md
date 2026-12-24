@@ -18,10 +18,17 @@ Run `moon run web:check` for Astro diagnostics and `moon run web:build` to
 generate the static site and search index in `apps/web/dist`. To stop a
 background dev server use `bun run --cwd apps/web dev stop`.
 
+## Astro components
+
+The [local package](../../packages/astro/README.md) is linked by Bun.
+Visit [the demo](http://localhost:4321/astro/) to try Button and Calendar.
+Run `moon run astro:build` for package assets alone. Use `moon run web:wasm`
+for both WASM builds. The old shell entry point delegates to Moon.
+
 ## Refresh Workbench examples
 
-The site uses checked-in PNG captures and API data, so ordinary web builds
-need no Odin compiler or SDL libraries. To refresh the examples on a Mac
+Moon builds the Astro components and Workbench WASM before dev, check or build.
+Install Odin dev-2026-12, Python 3 and wasm-ld from LLVM or Rust. SDL is optional. To refresh the examples on a Mac
 with the desktop prerequisites installed, run the following from the root.
 
 ```sh
@@ -37,11 +44,16 @@ and `public/gallery/` together. For interactive desktop controls launch
 
 ## Interactive examples
 
-Open `/playground/` or any component page. The checked-in `public/cnc.wasm`
+Open `/playground/` or any component page. The default preview uses DOM
+controls and Canvas 2D for custom drawing. Try `/playground/?backend=webgpu`
+for accelerated surfaces or `/playground/?surface=canvas` for the original
+single-canvas path. See the [platform guide](../../docs/PLATFORMS.md).
+
+The checked-in `public/cnc.wasm`
 runs the same example views and actor transitions as Workbench. The controls
 change parameters in compiled examples. The source panel is read-only.
 
-Run `sh tools/build_web.sh` from the repository root after changing the
+Run `moon run web:wasm` from the repository root after changing the
 shared views, application code or browser adapter. Use Odin dev-2026-12 and
 `wasm-ld` from LLVM or Rust. Then rebuild the site. With Playwright Core and
 Chromium available, run `node tools/verify_web.cjs`. Set `CHROMIUM` to override

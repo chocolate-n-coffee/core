@@ -43,7 +43,10 @@ These are implementation checkpoints. No public releases or Git tags were create
 | 0.0.31 | Bounded, per-window Metal label reuse and drawable scheduling | Paired scroll and launch measurements, cache invalidation, GPU readback and gallery equality |
 | 0.0.32 | Asynchronous Metal drawable acquisition | Resize, close, ordered keyboard input, GPU pixels and paired scrolling |
 
-See [backend measurements and limitations](BACKENDS.md).
+See the [platform guide](PLATFORMS.md) for build commands and
+[backend measurements](BACKENDS.md) for the browser and Metal results.
+Remaining web checks cover mobile input, screen readers, other browsers
+and sustained rendering under load. Native Linux and Windows work is deferred.
 
 Keep domain rules independent of host APIs. The application owns the canvas
 and service contracts. Desktop adapters translate these contracts to native

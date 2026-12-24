@@ -1,0 +1,15 @@
+{
+  "id": "windows",
+  "contract": 1,
+  "tools": [
+    "odin"
+  ],
+  "files": [
+    "../sdl/desktop.odin",
+    "../sdl/services.odin"
+  ],
+  "libraries": [
+    "SDL3.dll",
+    "SDL3_ttf.dll"
+  ]
+}

@@ -4,15 +4,37 @@ stack: frontend
 layer: application
 
 tasks:
+  wasm:
+    command: ../../tools/with-odin
+    args: [python3, ../../packages/platform/web/build.py, ../workbench, public, --gallery]
+    deps: ['astro:build']
+    inputs:
+      - /apps/workbench/**/*.odin
+      - /packages/application/**/*.odin
+      - /packages/cnc_*/**/*.odin
+      - /packages/domain/**/*.odin
+      - /packages/cnc_ui/assets/**/*
+      - /packages/platform/web/**/*
+      - /tools/with-odin
+    outputs:
+      - public/cnc.wasm
+      - public/cnc-font.ttf
+      - public/cnc-font-license.txt
   dev:
+    deps: ["web:wasm"]
     command: bun run dev
     options:
       cache: false
       persistent: true
       runInCI: false
   build:
+    deps: ["web:wasm"]
     command: bun run build
     inputs:
+      - /packages/platform/web/*.js
+      - /packages/platform/web/*.css
+      - /packages/astro/src/**/*
+      - /packages/astro/package.json
       - scripts/**/*
       - src/**/*
       - public/**/*
@@ -29,8 +51,11 @@ tasks:
       persistent: true
       runInCI: false
   check:
+    deps: ["web:wasm"]
     command: bun run check
     inputs:
+      - /packages/astro/src/**/*
+      - /packages/astro/package.json
       - scripts/**/*
       - src/**/*
       - astro.config.mjs

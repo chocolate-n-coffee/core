@@ -31,3 +31,29 @@ line tools for the additional CLI commands. With cnc and odin on PATH, run
 
 Atkinson Hyperlegible is distributed with its OFL in
 `packages/cnc_ui/assets/OFL.txt`.
+
+## Standalone web preview
+
+With Odin, wasm-ld, Python 3 and the CNC CLI installed, run these commands
+from the project root.
+
+```sh
+cnc platform add web
+cnc build --target web
+cnc dev --target web
+```
+
+Open http://127.0.0.1:8080/ to use the same starter view in a browser.
+The static output is in `build/web/app`. Rebuild after editing sources.
+Use `app.on_surface(widget, .Canvas)` for custom drawing and
+`app.on_surface(child, .Native)` for HTML controls over the drawing.
+The standalone web host supports the portable subset of Application.
+Desktop callbacks and system services require a separate native entry point.
+
+Use `cnc add charts` to install the bundled meter or `cnc add --path ../meter`
+to copy a local package. The directory name must match its `component.json`
+ID. Include just the Odin files the package needs.
+
+```json
+{"id":"meter","contract":1,"files":["meter.odin"]}
+```

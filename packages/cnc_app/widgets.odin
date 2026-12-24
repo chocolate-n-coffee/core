@@ -139,3 +139,4 @@ code_editor :: application.code_editor
 code_block :: application.code_block
 rich_text :: application.rich_text
 rich_text_editor :: application.rich_text_editor
+on_surface :: application.on_surface

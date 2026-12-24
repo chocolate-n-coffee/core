@@ -1,26 +1,69 @@
 ---
+import { Icon } from "@astrojs/starlight/components";
 import '@fontsource-variable/inter';
 import '@fontsource/poppins/latin-600.css';
 import '@fontsource/poppins/latin-700.css';
 import SiteTitle from 'starlight-theme-black/overrides/SiteTitle.astro';
 import Search from '@astrojs/starlight/components/Search.astro';
 import ThemeSelect from 'starlight-theme-black/overrides/ThemeSelect.astro';
+const components = Astro.locals.starlightRoute.sidebar.find(entry => entry.type === 'group' && entry.label === 'Components');
 ---
-<div class="cafe-header">
+<div class="cafe-header" data-home={Astro.url.pathname === "/" || undefined}>
   <SiteTitle />
+  {/* The theme's mobile menu renders only the first level of sidebar links. */}
+  {components?.type === 'group' && (
+    <template id="component-menu">
+      <details class="component-menu" open={Astro.url.pathname.startsWith('/components/')}>
+        <summary>{components.label}</summary>
+        {components.entries.map(entry => entry.type === 'link' ? (
+          <a href={entry.href} aria-current={entry.isCurrent && 'page'}>{entry.label}</a>
+        ) : (
+          <details open={entry.entries.some(child => child.type === 'link' && child.isCurrent)}>
+            <summary>{entry.label}</summary>
+            {entry.entries.map(child => child.type === 'link' && (
+              <a href={child.href} aria-current={child.isCurrent && 'page'}>{child.label}</a>
+            ))}
+          </details>
+        ))}
+      </details>
+    </template>
+  )}
   <div class="tools">
     <Search />
+    <a class="outline" href="https://github.com/chocolate-n-coffee/core" aria-label="CNC on GitHub"><Icon name="github" size="1.15rem" /></a>
     <ThemeSelect />
-    <a class="outline" href="https://github.com/tsanyqudsi/chocolate-n-coffee">GitHub</a>
-    <a class="solid" href="/getting-started/installation/">Get started</a>
   </div>
 </div>
+<script>
+  const header = document.querySelector('.cafe-header')!;
+  const tools = header.querySelector('.tools')!;
+  const menu = header.querySelector('.mobile-nav-content')!;
+  const template = header.querySelector<HTMLTemplateElement>('#component-menu');
+  const gallery = menu.querySelector('.mobile-nav-section:not(:first-child) a[href="/components/"]');
+  if (template) gallery?.closest('.mobile-nav-section')?.replaceWith(template.content);
+  const mobile = matchMedia('(max-width: 1023px)');
+  function placeTools() {
+    if (mobile.matches) menu.prepend(tools);
+    else header.append(tools);
+  }
+  placeTools();
+  mobile.addEventListener('change', placeTools);
+</script>
 <style>
-.cafe-header,.tools{display:flex;align-items:center;justify-content:space-between;gap:1rem;height:100%}
-.cafe-header{max-width:1440px;margin:auto}
-.tools a{display:block;white-space:nowrap;border-radius:3rem;border:1px solid var(--cnc-ink);padding:.48rem 1.05rem;font-size:.9rem;font-weight:620;text-decoration:none;color:var(--cnc-ink);line-height:1.35}
-.tools .solid{background:#ffc8de;border-color:#ffc8de;color:#65314e}
-.tools .solid:hover{background:#ffb9d5;color:#61364f}.tools a:hover{background:var(--rust);border-color:var(--rust);color:var(--paper)}
-@media(max-width:1190px){.tools a.outline{display:none}}
-@media(max-width:760px){.tools{gap:.45rem}.tools a.solid{font-size:.82rem;padding:.42rem .8rem}}
+.component-menu summary{cursor:pointer;font-weight:600;padding:.55rem 0}
+.component-menu :is(details,a){display:block;margin-inline-start:1rem}
+.component-menu a{padding:.5rem 0;color:var(--cnc-ink);text-decoration:none}
+.component-menu a[aria-current="page"]{color:var(--cnc-accent)}
+
+.cafe-header,.tools{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.cafe-header{width:100%;height:100%;max-width:var(--docs-width);margin-inline:auto}
+.tools a{display:grid;place-items:center;width:2rem;height:2rem;font-size:.9rem;font-weight:600;color:var(--cnc-ink);text-decoration:none}
+.tools a:hover{color:var(--cnc-accent)}
+.cafe-header > .tools > a{color:#fff6fa;border-radius:.45rem}
+.cafe-header > .tools > a:hover{color:var(--cnc-espresso);background:var(--cnc-pink)}
+@media(max-width:1023px){
+  .cafe-header > .tools{display:none}
+  .tools{justify-content:flex-start}
+  .tools a{margin-left:auto}
+}
 </style>

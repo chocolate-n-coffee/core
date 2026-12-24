@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CNC</title>
+<style>
+@font-face{font-family:"CNC Atkinson";src:url("./cnc-font.ttf")}
+body{margin:0;font:16px "CNC Atkinson",sans-serif;background:#fafafa;color:#25232a}
+main{height:100dvh}
+</style>
+<link rel="stylesheet" href="./runtime.css">
+<main></main>
+<script type="module">
+import {mount} from './runtime.js';
+const root=document.querySelector('main');
+mount(root,{backend:new URLSearchParams(location.search).get('backend')}).then(()=>{document.title=root.getAttribute('aria-label')||'CNC';}).catch(error=>{
+  root.textContent=error.message;
+  console.error(error);
+});
+</script>
+</html>
