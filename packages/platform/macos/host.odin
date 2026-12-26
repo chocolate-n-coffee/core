@@ -144,3 +144,27 @@ present_surface :: proc(host: ^Surface) -> bool {
 	if was_waiting && !host.closing { cnc_wait_for_layout(host.window,false) }
 	return ok
 }
+
+foreign {
+	cnc_unify :: proc(window: ^NS.Window) ---
+	cnc_title_metrics :: proc(window: ^NS.Window, edge, height: ^f32) ---
+	cnc_title_input :: proc(window: ^NS.Window, height: f32, rects: ^core.Rect, count: int) ---
+}
+
+enable_unified_titlebar :: proc(host: ^Surface) { cnc_unify(host.window) }
+
+titlebar_metrics :: proc(host: ^Surface) -> (size: core.Size) {
+	cnc_title_metrics(host.window, &size.w, &size.h)
+	return
+}
+
+titlebar_input :: proc(host: ^Surface, height: f32, controls: []core.Control) {
+	areas := make([dynamic]core.Rect, 0, 8, context.temp_allocator)
+	defer delete(areas)
+	for c in controls {
+		if c.bounds.y >= height { continue }
+		r := core.intersect(c.bounds, c.clip)
+		if r.w > 0 && r.h > 0 && r.y < height { append(&areas, r) }
+	}
+	cnc_title_input(host.window, height, raw_data(areas[:]), len(areas))
+}

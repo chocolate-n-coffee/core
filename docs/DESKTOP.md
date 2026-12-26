@@ -1,4 +1,35 @@
 # Desktop APIs in CNC 0.0.33
+## Unified macOS title bar
+
+Set `unified_titlebar = header` in `app.Application` to put CNC controls next
+to the native close, minimize and zoom buttons. Omit the callback to keep the
+standard window. The callback has the same signature as `view` and receives
+the space available after AppKit lays out its buttons. The body starts below
+the header. Leave its top toolbar empty unless you want a second row.
+
+Import `"cnc:blocks/headers"` for the optional workspace layout. It keeps the
+navigation and panel actions on opposite sides and lets the middle label shrink.
+
+```odin
+header :: proc(s: State, ctx: ^app.Build_Context(Message)) -> app.Widget(Message) {
+    return headers.workspace(ctx, {app.button(ctx, "Back", {action=.Back})},
+        app.text(ctx, "Workspace / Notes"),
+        {app.button(ctx, "Panel", {action=.Panel}, selected=s.panel)})
+}
+```
+
+Drag empty header space to move the window. CNC uses visible control bounds
+for clicks and measures the native buttons again after resize and fullscreen
+changes. The preview and SDL hosts display the row inside the content area.
+
+Run the [example with search](../examples/unified-titlebar/main.odin) using
+`tools/with-odin python3 packages/platform/macos/build.py run examples/unified-titlebar`.
+To test native routing on an unlocked Mac, run
+
+```sh
+clang -fobjc-arc -framework AppKit -framework UniformTypeIdentifiers -framework QuartzCore tools/verify_titlebar.m -o build/check-titlebar
+build/check-titlebar --fullscreen
+```
 
 ## Renderer selection
 

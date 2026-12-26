@@ -33,7 +33,7 @@ preview :: proc(spec: Application($S,$M,$C), steps: []string) -> bool {
 	if custom, ok := (spec.dark if spec.mode == .Dark else spec.light).?; ok { tokens = custom }
 	session.clock.reduced_motion = spec.reduced_motion
 	for i := 0; i <= len(steps); i += 1 {
-		app.draw_session(&session, actor.snapshot, spec.view, tokens, {0,0,1080,720})
+		app.draw_session(&session, actor.snapshot, spec.view, tokens, {0,0,1080,720}, header=spec.unified_titlebar)
 		if !ui.present_offscreen(&target) { return false }
 		if i == len(steps) { break }
 		step := steps[i]

@@ -18,6 +18,7 @@ Session :: struct($M: typeid) {
 	frame: Frame(M),
 	navigation: nav.Navigation,
 	sidebar: Sidebar_Runtime,
+	titlebar_height: f32,
 	scroll: map[core.ID]Scroll_State,
 	edits: map[core.ID]^Field_State,
 	input_field, drag_slider: core.ID,
@@ -44,7 +45,8 @@ destroy_session :: proc(session: ^Session($M)) {
 
 draw_session :: proc(session: ^Session($M), snapshot: $S, view: proc(S, ^Build_Context(M)) -> Widget(M),
 	tokens: theme.Theme, viewport: core.Rect,
-	present: proc(Surface_Node(M)) -> bool = nil) {
+	present: proc(Surface_Node(M)) -> bool = nil,
+	header: proc(S, ^Build_Context(M)) -> Widget(M) = nil, native_titlebar: core.Size = {}) {
 	start := time.tick_now()
 	mem.dynamic_arena_reset(&session.arena)
 	session.frame_number += 1
@@ -55,6 +57,23 @@ draw_session :: proc(session: ^Session($M), snapshot: $S, view: proc(S, ^Build_C
 		controls = make([dynamic]core.Control, 0, 32, allocator),
 		by_id = make(map[core.ID]^View_Node(M), 32, allocator),
 		sidebar = &session.sidebar, scroll = &session.scroll, edits = &session.edits, clock = session.clock, rows = &session.rows, sequence = session.frame_number}
+	session.titlebar_height = 0
+	if header != nil {
+		// AppKit reports the occupied leading edge and title height in points.
+		height := native_titlebar.h if native_titlebar.h > 0 else tokens.metrics.scaffold.top_height
+		height = clamp(height, 0, viewport.h)
+		session.titlebar_height = height
+		left := clamp(native_titlebar.w, 0, viewport.w)
+		bar := ctx
+		bar.viewport = {viewport.x + left, viewport.y, viewport.w - left, height}
+		ctx.viewport.y += height
+		ctx.viewport.h -= height
+		if bar.viewport.w > 0 && height > 0 {
+			palette := new(theme.Theme, allocator)
+			palette^ = tokens
+			add_region(&session.frame, header(snapshot, &bar), palette, bar.viewport, .Chrome, 7)
+		}
+	}
 	root := view(snapshot, &ctx)
 	build_frame(&session.frame, &ctx, root, session.navigation.scene)
 	frame := &session.frame

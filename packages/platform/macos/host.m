@@ -3,6 +3,93 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #import "view.h"
+typedef struct { float x,y,w,h; } CNCControlRect;
+
+@interface CNCWindow : NSWindow
+@property CGFloat headerHeight;
+@property(copy) NSData *headerControls;
+@property BOOL trackingControl;
+@end
+
+// Keep AppKit responsible for the standard buttons, including zoom's hover menu.
+static NSRect nativeButton(CNCWindow *w, NSWindowButton kind) {
+    NSButton *button=[w standardWindowButton:kind];
+    if (!button || button.window!=w || !button.superview || button.hiddenOrHasHiddenAncestor) return NSZeroRect;
+    return NSIntersectionRect(w.contentView.bounds,[button convertRect:button.bounds toView:w.contentView]);
+}
+
+static const NSWindowButton buttons[]={NSWindowCloseButton,NSWindowMiniaturizeButton,NSWindowZoomButton};
+typedef enum { SystemHit, ControlHit, DragHit } HeaderHit;
+
+static HeaderHit headerHit(CNCWindow *w, NSPoint point) {
+    if (w.headerHeight<=0) return SystemHit;
+    NSPoint p=[w.contentView convertPoint:point fromView:nil];
+    if (!NSPointInRect(p,w.contentView.bounds)) return SystemHit;
+    for (size_t i=0;i<sizeof(buttons)/sizeof(*buttons);i++)
+        if (NSPointInRect(p,nativeButton(w,buttons[i]))) return SystemHit;
+    p.y=NSHeight(w.contentView.bounds)-p.y;
+    if (p.y>=w.headerHeight) return SystemHit;
+    const CNCControlRect *rects=w.headerControls.bytes;
+    for (NSUInteger i=0;i<w.headerControls.length/sizeof(*rects);i++) {
+        CNCControlRect r=rects[i];
+        if (p.x>=r.x && p.x<r.x+r.w && p.y>=r.y && p.y<r.y+r.h) return ControlHit;
+    }
+    return DragHit;
+}
+
+@implementation CNCWindow
+-(void)sendEvent:(NSEvent*)event {
+    if (_headerHeight>0) {
+        if (event.type==NSEventTypeLeftMouseDown) {
+            _trackingControl=NO;
+            switch (headerHit(self,event.locationInWindow)) {
+                case ControlHit:
+                    _trackingControl=YES;
+                    [self makeKeyWindow];
+                    [self.contentView mouseDown:event]; return;
+                case DragHit:
+                    [self performWindowDragWithEvent:event]; return;
+                case SystemHit: break;
+            }
+        } else if (_trackingControl && event.type==NSEventTypeLeftMouseDragged) {
+            [self.contentView mouseDragged:event]; return;
+        } else if (_trackingControl && event.type==NSEventTypeLeftMouseUp) {
+            _trackingControl=NO;
+            [self.contentView mouseUp:event]; return;
+        }
+    }
+    [super sendEvent:event];
+}
+@end
+
+void cnc_unify(CNCWindow *w) {
+    w.styleMask |= NSWindowStyleMaskFullSizeContentView;
+    w.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
+    w.titleVisibility=NSWindowTitleHidden;
+    w.titlebarAppearsTransparent=YES;
+    w.toolbarStyle=NSWindowToolbarStyleUnifiedCompact;
+    w.toolbar=[[NSToolbar alloc] initWithIdentifier:@"CNCHeader"];
+    w.titlebarSeparatorStyle=NSTitlebarSeparatorStyleNone;
+    [w makeFirstResponder:w.contentView];
+}
+
+void cnc_title_metrics(CNCWindow *w,float *edge,float *height) {
+    [w.contentView.superview layoutSubtreeIfNeeded];
+    *edge=0;
+    *height=MAX(0,ceil(NSHeight(w.contentView.bounds)-NSMaxY(w.contentLayoutRect)));
+    for (size_t i=0;i<sizeof(buttons)/sizeof(*buttons);i++) {
+        NSRect r=nativeButton(w,buttons[i]);
+        if (NSIsEmptyRect(r)) continue;
+        *edge=MAX(*edge,ceil(NSMaxX(r)));
+        *height=MAX(*height,ceil(NSHeight(w.contentView.bounds)-NSMinY(r)));
+    }
+}
+
+void cnc_title_input(CNCWindow *w,float height,const CNCControlRect *rects,NSInteger count) {
+    w.headerHeight=height;
+    w.headerControls=[NSData dataWithBytes:rects length:count*sizeof(*rects)];
+}
+
 @implementation CNCView
 -(BOOL)acceptsFirstResponder { return YES; }
 -(BOOL)send:(Input)input { return self.host && self.receive(self.host,&input); }
@@ -74,6 +161,8 @@ POINTER(mouseEntered,Enter) POINTER(mouseExited,Leave)
     return [self.window convertRectToScreen:[self convertRect:rect toView:nil]];
 }
 -(BOOL)windowShouldClose:(id)sender { [self send:(Input){.kind=Close}]; return NO; }
+-(void)windowDidEnterFullScreen:(NSNotification*)n { [self send:(Input){.kind=Redraw}]; }
+-(void)windowDidExitFullScreen:(NSNotification*)n { [self send:(Input){.kind=Redraw}]; }
 -(void)windowDidResize:(NSNotification*)n { [self send:(Input){.kind=Redraw}]; }
 -(void)windowDidChangeBackingProperties:(NSNotification*)n { [self send:(Input){.kind=Scale}]; }
 -(void)windowDidBecomeKey:(NSNotification*)n { [self send:(Input){.kind=Focus}]; }
@@ -113,7 +202,7 @@ bool cnc_start(void) {
 }
 void *cnc_window(void *host,Receiver receive,const char *title,int w,int h,float minW,float minH) {
     NSRect bounds=NSMakeRect(0,0,w,h);
-    NSWindow *win=[[NSWindow alloc] initWithContentRect:bounds styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskResizable|NSWindowStyleMaskMiniaturizable backing:NSBackingStoreBuffered defer:NO];
+    NSWindow *win=[[CNCWindow alloc] initWithContentRect:bounds styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskResizable|NSWindowStyleMaskMiniaturizable backing:NSBackingStoreBuffered defer:NO];
     win.releasedWhenClosed=NO; win.title=title?@(title):@"CNC";
     CNCView *view=[[CNCView alloc] initWithFrame:bounds];
     view.wantsLayer=YES; win.contentView=view; win.delegate=view;

@@ -26,6 +26,7 @@ Application :: struct($S, $M, $C: typeid) {
 	initial: S,
 	update: proc(S, M) -> (S, Maybe(C)),
 	view: proc(S, ^Build_Context(M)) -> Widget(M),
+	unified_titlebar: proc(S, ^Build_Context(M)) -> Widget(M),
 	user: rawptr,
 	effect: proc(rawptr, ^ui.Surface, state.Ref(M), C),
 	ready: proc(rawptr, ^ui.Surface, ^state.Actor(S, M, C)),
@@ -92,6 +93,9 @@ run :: proc(spec: Application($S, $M, $C)) -> bool {
 			spec := &current.app
 			current.menu,current.tray = desktop_ready(host,spec.title,spec.window_name,
 				spec.transparent_titlebar,spec.view_menu,spec.tray)
+			when ODIN_OS == .Darwin {
+				if spec.unified_titlebar != nil { ui.enable_unified_titlebar(host) }
+			}
 			current.start = ui.ticks_ms()
 			when #config(CNC_DEV,false) { live_poll(current) }
 			current.session.services.user = host
@@ -118,7 +122,17 @@ run :: proc(spec: Application($S, $M, $C)) -> bool {
 				hz := ui.surface_refresh_rate(current.host)
 				current.session.sidebar.lead_ms = u64(1000 / clamp(hz,60,360) + 0.5)
 			}
-			application.draw_session(&current.session, current.actor.snapshot, app.view, tokens, viewport)
+			bar: core.Size
+			when ODIN_OS == .Darwin {
+				if app.unified_titlebar != nil { bar = ui.titlebar_metrics(current.host) }
+			}
+			application.draw_session(&current.session, current.actor.snapshot, app.view, tokens, viewport,
+				header=app.unified_titlebar, native_titlebar=bar)
+			when ODIN_OS == .Darwin {
+				if app.unified_titlebar != nil {
+					ui.titlebar_input(current.host, current.session.titlebar_height, current.session.frame.controls[:])
+				}
+			}
 			if app.accessibility {
 				desktop_accessibility(current.host, application.inspect(&current.session))
 			}
