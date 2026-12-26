@@ -62,7 +62,7 @@ samples := [?]Sample{
 	{"Select", "Choose the active workspace.", 0},
 	{"Separator", "Divide neighbouring content.", 0},
 	{"Sheet", "Open a side panel. State B changes the edge.", 0},
-	{"Sidebar", "Navigate between workspaces.", 212},
+	{"Sidebar", "Use the toolbar to collapse the gallery or press Cmd B to hide it. Expand Projects below.", 250},
 	{"Skeleton", "Show placeholders while loading.", 0},
 	{"Slider", "Drag or use the arrow keys to adjust the value.", 0},
 	{"Spinner", "Animation honours the reduced motion preference.", 0},
@@ -259,7 +259,16 @@ sample_view :: proc(ctx:^Context,s:Snapshot) -> Widget {
 	case "Sheet":
 		return app.sheet(ctx,trigger,panel,g.open,close,alt)
 	case "Sidebar":
-		return app.sidebar(ctx,"WORKSPACES",choices[:])
+		items := [?]app.Choice(Message){
+			choices[0], choices[1],
+			{label="Projects",message=demo(.Close if g.open else .Open),key=3},
+			{label="Design",message=demo(.Choose,1),key=4},
+		}
+		details := [?]app.Sidebar_Detail{
+			{icon="◇"}, {icon="◎",badge="3"},
+			{icon="▾" if g.open else "▸",group="FOLDERS"}, {depth=1},
+		}
+		return app.sidebar(ctx,"WORKSPACES",items[:4 if g.open else 3],details=details[:])
 	case "Skeleton":
 		return app.column(ctx,{app.skeleton(ctx,260,20),app.skeleton(ctx,190,16),
 			app.skeleton(ctx,110,16)},8)

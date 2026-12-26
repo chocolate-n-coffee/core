@@ -1,6 +1,6 @@
 # CNC macOS preview
 
-The CLI reports 0.0.32. Each row represents a milestone in this working tree.
+The CLI reports 0.0.33. Each row represents a milestone in this working tree.
 These are implementation checkpoints. No public releases or Git tags were created.
 
 | Version | Available | Remaining work |
@@ -42,6 +42,7 @@ These are implementation checkpoints. No public releases or Git tags were create
 | 0.0.30 | Web playground and WebGPU evaluation | Profile representative views before choosing a GPU path |
 | 0.0.31 | Bounded, per-window Metal label reuse and drawable scheduling | Paired scroll and launch measurements, cache invalidation, GPU readback and gallery equality |
 | 0.0.32 | Asynchronous Metal drawable acquisition | Resize, close, ordered keyboard input, GPU pixels and paired scrolling |
+| 0.0.33 | Components, searchable sidebar block and compact navigation | Native fullscreen and resize checks on hardware |
 
 See the [platform guide](PLATFORMS.md) for build commands and
 [backend measurements](BACKENDS.md) for the browser and Metal results.

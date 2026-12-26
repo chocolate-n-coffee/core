@@ -31,7 +31,8 @@ Frame :: struct($M: typeid) {
 	sequence: u64,
 	rows: ^Retained_Scene(M),
 	layout_reused, paint_reused: int,
-	scaffold: bool,
+	scaffold, has_sidebar: bool,
+	sidebar: ^Sidebar_Runtime,
 	shell: core.Scaffold_Layout,
 	root_bounds: core.Rect,
 	overlay_start: int,
@@ -55,7 +56,7 @@ build_frame :: proc(frame: ^Frame($M), ctx: ^Build_Context(M), widget: Widget(M)
 	frame.portals = make([dynamic]Portal(M), 0, 4, frame.allocator)
 	defer place_portals(frame,scene.interaction)
 	tokens := new(theme.Theme, frame.allocator)
-	tokens^ = ctx.theme
+	tokens^ = widget.theme_override.? or_else ctx.theme
 	if tokens.components == {} { tokens.components = theme.DEFAULT_COMPONENTS }
 	if widget.kind != .Scaffold {
 		add_region(frame, widget, tokens, ctx.viewport, .Content, 1)
@@ -67,28 +68,51 @@ build_frame :: proc(frame: ^Frame($M), ctx: ^Build_Context(M), widget: Widget(M)
 		if widget.children[int(slot) + 1].kind != .Empty { slots += {slot} }
 	}
 	if widget.selected || .Navigation in slots || .Inspector in slots { slots += {.Top} }
-	frame.shell = core.arrange_scaffold(ctx.viewport, {slots, scene.preset, scene.drawer, tokens.metrics.scaffold})
+	metrics := tokens.metrics.scaffold
+	navigation := widget.children[2]
+	if navigation.sidebar != nil && frame.sidebar != nil {
+		frame.has_sidebar = true
+		local := ctx^
+		local.theme = tokens^
+		navigation = sidebar_panel(&local,navigation,frame.sidebar,metrics.content_min)
+		metrics.nav_width = frame.sidebar.width
+		if metrics.nav_width <= 0 { slots -= {.Navigation} }
+	}
+	frame.shell = core.arrange_scaffold(ctx.viewport, {slots, scene.preset, scene.drawer, metrics})
 	shell := frame.shell
 	add_region(frame, widget.children[0], tokens, shell.views[.Content], .Content, 1,
 		input = shell.drawer == .None)
 	for panel in ([2]core.Drawer{.Navigation, .Inspector}) {
 		if shell.drawer == panel { continue }
-		index := 2 if panel == .Navigation else 3
+		content := navigation if panel == .Navigation else widget.children[3]
 		view := core.drawer_view(panel)
-		add_region(frame, widget.children[index], tokens, shell.views[view], core.view_zone(view), core.ID(index + 1),
-			input = shell.drawer == .None)
+		add_region(frame, content, tokens, shell.views[view], core.view_zone(view), core.ID(3) if view == .Navigation else core.ID(4),
+			input = shell.drawer == .None && !(panel == .Navigation && frame.has_sidebar && frame.sidebar.state.hidden))
 	}
 	if shell.drawer != .None {
 		frame.overlay_start = len(frame.nodes)
-		index := 2 if shell.drawer == .Navigation else 3
+		content := navigation if shell.drawer == .Navigation else widget.children[3]
 		view := core.drawer_view(shell.drawer)
-		add_region(frame, widget.children[index], tokens, shell.views[view], core.view_zone(view), core.ID(index + 1))
+		add_region(frame, content, tokens, shell.views[view], core.view_zone(view), core.ID(3) if view == .Navigation else core.ID(4))
 	}
 	status := widget.children[4]
 	add_region(frame, status, tokens, shell.status, .Chrome, 5, input = shell.drawer == .None)
 	bar := widget.children[1]
 	if .Top in slots {
 		chrome := make([dynamic]Widget(M), 0, 6, frame.allocator)
+		if frame.has_sidebar {
+			s := frame.sidebar
+			if s.geometry.drawer {
+				open := shell.drawer == .Navigation
+				append(&chrome,sidebar_chrome(M,"Hide sidebar" if open else "Show sidebar","☰",core.NAV_TRIGGER))
+			} else {
+				append(&chrome,sidebar_chrome(M,"Show sidebar" if s.state.hidden else "Hide sidebar","☰",SIDE_TOGGLE))
+				if !s.state.hidden && s.geometry.collapsible {
+					compact := s.geometry.collapsed
+					append(&chrome,sidebar_chrome(M,"Expand sidebar" if compact else "Collapse sidebar","»" if compact else "«",SIDE_COLLAPSE))
+				}
+			}
+		}
 		if bar.kind != .Empty { append(&chrome, expanded(bar)) }
 		if widget.selected {
 			for preset in core.Preset {
@@ -96,7 +120,7 @@ build_frame :: proc(frame: ^Frame($M), ctx: ^Build_Context(M), widget: Widget(M)
 				append(&chrome, chrome_button(M, labels[preset], core.PRESET_FIRST + core.ID(preset), scene.preset == preset))
 			}
 		}
-		if .Navigation in shell.available { append(&chrome, chrome_button(M, "Nav", core.NAV_TRIGGER, shell.drawer == .Navigation)) }
+		if !frame.has_sidebar && .Navigation in shell.available { append(&chrome, chrome_button(M, "Nav", core.NAV_TRIGGER, shell.drawer == .Navigation)) }
 		if .Inspector in shell.available { append(&chrome, chrome_button(M, "Details", core.INSPECTOR_TRIGGER, shell.drawer == .Inspector)) }
 		top := row(ctx, chrome[:], tokens.space.xs)
 		top.box.padding = core.inset(tokens.space.sm)
@@ -146,6 +170,7 @@ build_node :: proc(frame: ^Frame($M), widget: Widget(M), inherited: ^theme.Theme
 	node.layout.box = widget.box
 	node.layout.user = node
 	if widget.box.scroll {
+		if frame.has_sidebar && zone == .Navigation { frame.sidebar.scroll = node.id }
 		entry := frame.scroll^[node.id]
 		node.layout.offset = f32(1e30) if widget.follow_end else entry.offset
 		frame.scroll^[node.id] = {entry.offset, frame.sequence}
@@ -400,6 +425,21 @@ paint_control_body :: proc(node: ^View_Node($M), look: theme.Appearance) {
 			fill(canvas, {mark.x + 4, mark.y + 4, 7, 7}, p.on_accent)
 		}
 		x = mark.x + width + 8
+	}
+	if w.key == SIDE_TOGGLE || (w.key == core.NAV_TRIGGER && w.display != "") {
+		cx,cy := r.x+r.w/2,r.y+r.h/2
+		canvas->stroke_rect({cx-9,cy-7,18,14},1.5,ink)
+		canvas->fill({cx-3,cy-7,1.5,14},ink)
+		return
+	}
+	if w.key == SIDE_COLLAPSE {
+		symbol := Symbol{glyph=.Back if w.display=="«" else .Next,ink=ink}
+		paint_symbol(canvas,{r.x+r.w/2-10,r.y+r.h/2-10,20,20},node.colors,&symbol)
+		return
+	}
+	if w.display != "" {
+		label = w.display
+		x = r.x + max(2,(r.w-canvas->text_width(label,size))/2)
 	}
 	canvas->text(label, x, r.y + (r.h - line) / 2, size, ink, r.x + r.w - x - 6)
 }

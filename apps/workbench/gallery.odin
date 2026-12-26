@@ -2,7 +2,8 @@ package main
 
 import "core:fmt"
 import "core:strings"
-import app "cnc:application"
+import app "cnc:components"
+import "cnc:blocks/sidebars"
 import core "cnc:cnc_core"
 import theme "cnc:cnc_theme"
 
@@ -114,18 +115,17 @@ gallery_view :: proc(s:Snapshot, parent:^Context) -> Widget {
 	t := ctx.theme
 	search := g.search
 	query := string(search[:g.length])
-	filter := strings.to_lower(query,ctx.allocator)
-	items := make([dynamic]app.Choice(Message),ctx.allocator)
+	items := make([]app.Choice(Message),len(samples),ctx.allocator)
+	details := make([]app.Sidebar_Detail,len(samples),ctx.allocator)
 	for sample,i in samples {
-		if !strings.contains(strings.to_lower(sample.name,ctx.allocator),filter) { continue }
-		append(&items,app.Choice(Message){label=sample.name,message=demo(.Select,i),key=core.ID(i+1),selected=i==g.index})
+		items[i] = {label=sample.name,message=demo(.Select,i),key=core.ID(i+1),selected=i==g.index}
+		details[i] = {compact_icon=gallery_icon(sample.name)}
 	}
-	list := app.sidebar(ctx,fmt.aprintf("%d OF %d",len(items),len(samples),allocator=ctx.allocator),items[:],core.ID(500+g.length))
-	left := app.column(ctx,{
-		app.button(ctx,"Back to records",demo(.Back),variant=.Outline),
-		app.text_field(ctx,query,proc(q:string)->Message {return {action=.Gallery,demo=.Search,query=q}},"Find component",901),
-		app.expanded(list),
-	},t.space.sm,core.inset(t.space.md),.Stretch)
+	list := sidebars.searchable(ctx,items,query,
+		proc(q:string)->Message {return {action=.Gallery,demo=.Search,query=q}},
+		search_key=901,list_key=core.ID(500+g.length),placeholder="Find component",
+		leading=app.button(ctx,"Back to records",demo(.Back),variant=.Outline),
+		options={width=230},details=details)
 	sample := samples[g.index]
 	title := app.row(ctx,{
 		app.sized(app.typography(ctx,sample.name,.Title),core.grow()),
@@ -156,12 +156,12 @@ gallery_view :: proc(s:Snapshot, parent:^Context) -> Widget {
 		app.badge(ctx,"Disabled" if g.disabled else "Active" if g.checked || g.variant==1 else "Default"),
 	},t.space.sm)
 	code := sample_source(sample.name)
-	content := app.column(ctx,{title,app.typography(ctx,sample.help,.Muted),preview,controls,
+	content := app.column(ctx,{app.typography(ctx,sample.help,.Muted),preview,controls,
 		app.separator(ctx),app.typography(ctx,"Odin",.Heading),app.code_block(ctx,code,"apps/workbench/examples.odin"),
 	},t.space.md,core.inset(t.space.lg),.Stretch)
 	main := app.scroll_view(ctx,content,core.ID(2000+g.index))
-	root := app.row(ctx,{app.sized(app.surface(left,t.colors.sidebar),core.fixed(230),core.grow()),app.expanded(main)},align=.Stretch)
-	return app.theme_scope(app.surface(root,t.colors.canvas),t)
+	root := app.scaffold(ctx,app.surface(main,t.colors.canvas),top=title,navigation=list,presets=false)
+	return app.theme_scope(root,t)
 }
 
 // Display the same source that built the live example.
@@ -174,4 +174,91 @@ sample_source :: proc(name:string) -> string {
 	end := strings.index(body,"\n\tcase ")
 	if end < 0 { end = strings.index(body,"\n\t}") }
 	return strings.trim_space(body[:end]) if end >= 0 else ""
+}
+
+// Compact gallery shortcuts keep the full component names in tooltips.
+gallery_icon :: proc(name:string) -> string {
+	switch name {
+	case "Button": return "▰"
+	case "Accordion": return "≡"
+	case "Alert": return "!"
+	case "Alert Dialog": return "⚠"
+	case "Aspect Ratio": return "▭"
+	case "Attachment": return "+"
+	case "Avatar": return "@"
+	case "Badge": return "●"
+	case "Breadcrumb": return "››"
+	case "Bubble": return "◯"
+	case "Button Group": return "◧"
+	case "Calendar": return "31"
+	case "Card": return "▣"
+	case "Carousel": return "‹›"
+	case "Chart": return "▥"
+	case "Checkbox": return "☑"
+	case "Code Block": return "{}"
+	case "Collapsible": return "↕"
+	case "Combobox": return "⌄"
+	case "Command": return "⌘"
+	case "Context Menu": return "⋯"
+	case "Data Table": return "▦"
+	case "Date Picker": return "◷"
+	case "Dialog": return "▢"
+	case "Direction": return "⇄"
+	case "Drawer": return "↤"
+	case "Dropdown Menu": return "▾"
+	case "Empty": return "∅"
+	case "Field": return "⊔"
+	case "Hover Card": return "⧉"
+	case "Input": return "I"
+	case "Input Group": return "I+"
+	case "Input OTP": return "•••"
+	case "Item": return "◆"
+	case "Kbd": return "⌨"
+	case "Label": return "Aa"
+	case "Marker": return "✎"
+	case "Menubar": return "☰"
+	case "Message": return "✉"
+	case "Message Scroller": return "⇅"
+	case "Native Select": return "↨"
+	case "Navigation Menu": return "⇥"
+	case "Pagination": return "#"
+	case "Popover": return "◇"
+	case "Progress": return "◔"
+	case "Questionnaire": return "?"
+	case "Radio Group": return "◉"
+	case "Resizable": return "↔"
+	case "Scroll Area": return "⇵"
+	case "Select": return "✓"
+	case "Separator": return "─"
+	case "Sheet": return "◨"
+	case "Sidebar": return "◧"
+	case "Skeleton": return "▬"
+	case "Slider": return "⊸"
+	case "Spinner": return "◌"
+	case "Switch": return "◐"
+	case "Table": return "▤"
+	case "Tabs": return "⊟"
+	case "Textarea": return "¶"
+	case "Toast": return "▱"
+	case "Toggle": return "⊙"
+	case "Toggle Group": return "⊞"
+	case "Tooltip": return "ⓘ"
+	case "Trace": return "⌁"
+	case "Typography": return "Tt"
+	case "Icons": return "✧"
+	case "Titlebar": return "⊤"
+	case "Toolbar": return "⌖"
+	case "Status Bar": return "⊥"
+	case "Inspector": return "ⓘ"
+	case "Dock Panel": return "⇱"
+	case "Tree View": return "⊢"
+	case "Tab Bar": return "⊓"
+	case "Color Picker": return "◒"
+	case "File Picker": return "↗"
+	case "Rich Text Editor": return "B"
+	case "Code Editor": return "</>"
+	case "Property Grid": return "⊠"
+	case "Virtual Data Grid": return "▩"
+	}
+	return ""
 }

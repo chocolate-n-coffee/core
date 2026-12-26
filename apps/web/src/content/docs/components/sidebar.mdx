@@ -5,7 +5,33 @@ description: "Navigate between workspaces."
 
 import Example from '../../../components/Example.astro';
 
+## Window navigation
+
+Pass the sidebar to the scaffold so its toolbar stays reachable when the
+panel is hidden. The scaffold handles resizing, keyboard shortcuts, animation
+and narrow windows.
+
+```odin
+nav := app.sidebar(ctx, "WORKSPACES", choices[:])
+return app.scaffold(ctx, body, navigation = nav, presets = false)
+```
+
+- Click the chevron to switch between the 240 pt panel and a 56 pt icon rail.
+- Click the panel icon or press **Command B** to hide and restore the previous mode.
+- Drag the divider to resize it or double-click to reset it. With keyboard focus on the divider, use Left, Right or Home.
+- On narrow windows the panel opens as a drawer. Press Escape to close it.
+
+Width, mode and scroll position are local to the window session. Selection
+and the set of visible nested entries come from your model. Pass an optional
+`header` for controls such as a search field. For custom sizes use
+`options = {width = 260, collapsed_width = 60}`. The `collapsible` and
+`resizable` options both default to true.
+
 ## Workbench preview
+
+Inside a card the same component renders an inline menu. The example below
+adds a group heading, icons, a badge and a nested entry. Set `compact_icon`
+to override the icon used for a collapsed entry.
 
 <Example slug="sidebar" part="preview" />
 

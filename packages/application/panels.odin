@@ -25,12 +25,6 @@ navigation_menu :: proc(ctx: ^Build_Context($M), entries: []Choice(M), vertical 
 	return row(ctx,items,ctx.theme.space.xs)
 }
 
-sidebar :: proc(ctx: ^Build_Context($M), title: string, entries: []Choice(M), key: core.ID = 0) -> Widget(M) {
-	content := column(ctx,{typography(ctx,title,.Caption),scroll_view(ctx,navigation_menu(ctx,entries,true),key)},
-		ctx.theme.space.sm,core.inset(ctx.theme.space.md),.Stretch)
-	return surface(content,ctx.theme.colors.sidebar)
-}
-
 Menu_Group :: struct($M: typeid) { title: string, show: M, choices: []Choice(M) }
 menubar :: proc(ctx: ^Build_Context($M), groups: []Menu_Group(M), active: int, dismiss: M) -> Widget(M) {
 	items := make([]Widget(M),len(groups),ctx.allocator)

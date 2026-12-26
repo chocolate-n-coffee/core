@@ -11,6 +11,8 @@ tasks:
     inputs:
       - /apps/workbench/**/*.odin
       - /packages/application/**/*.odin
+      - /packages/components/**/*.odin
+      - /packages/blocks/**/*.odin
       - /packages/cnc_*/**/*.odin
       - /packages/domain/**/*.odin
       - /packages/cnc_ui/assets/**/*

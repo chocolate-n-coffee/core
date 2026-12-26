@@ -1,8 +1,8 @@
-// Keep the two hand-authored interaction guides alongside generated Starlight entries.
+// Keep the hand-authored interaction guides alongside generated Starlight entries.
 import { writeFileSync } from 'node:fs';
 import samples from '../src/gallery.json' with { type: 'json' };
 for (const {name,slug,help} of samples) {
-  if (['button','tabs'].includes(slug)) continue;
+  if (['button','tabs','sidebar'].includes(slug)) continue;
   writeFileSync(new URL('../src/content/docs/components/'+slug+'.mdx',import.meta.url), `---
 title: ${JSON.stringify(name)}
 description: ${JSON.stringify(help)}

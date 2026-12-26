@@ -1,4 +1,4 @@
-# CNC 0.0.32 · macOS preview
+# CNC 0.0.33 · macOS preview
 
 CNC is an Odin toolkit for desktop apps. Compose widgets in one
 `cnc_app` view and send typed messages to an actor. Layout, focus,

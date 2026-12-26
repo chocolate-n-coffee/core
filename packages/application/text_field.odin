@@ -76,6 +76,7 @@ sync_field_focus :: proc(session: ^Session($M)) {
 }
 
 native_session :: proc(session: ^Session($M), event: core.Native_Event) -> bool {
+	if sidebar_native(session,event) { return true }
 	ref := session.ref
 	frame := &session.frame
 	node := frame.by_id[session.navigation.scene.interaction.focused]

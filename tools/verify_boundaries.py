@@ -10,7 +10,7 @@ errors = []
 for path in sorted(packages.rglob("*.odin")):
     layer = path.relative_to(packages).parts[0]
     adapter = path.relative_to(packages).parts[1] if layer == "platform" else None
-    if layer not in portable and layer not in ("cnc_app", "charts", "platform"):
+    if layer not in portable and layer not in ("components", "blocks", "cnc_app", "charts", "platform"):
         continue
     for number, line in enumerate(path.read_text().splitlines(), 1):
         match = imports.match(line)
@@ -28,6 +28,8 @@ for path in sorted(packages.rglob("*.odin")):
         else:
             target = (packages / name[4:] if name.startswith("cnc:") else path.parent / name).resolve()
             allowed = {"domain"} if layer == "domain" else portable
+            if layer == "blocks":
+                allowed = {"components", "cnc_core", "blocks"}
             forbidden = not any(target.is_relative_to(packages / root) for root in allowed)
         if forbidden:
             errors.append(f"{path.relative_to(packages)}:{number} imports {name} from {layer}")

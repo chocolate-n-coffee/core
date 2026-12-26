@@ -56,3 +56,18 @@ if args.compare:
 if args.record:
     args.record.write_text(json.dumps(hashes, indent=2, sort_keys=True) + "\n")
 print(f"{len(hashes)} gallery previews and interaction checks passed")
+
+# The gallery itself is a real scaffold sidebar. Keep the selected example
+# active while the navigation switches between a rail and a hidden panel.
+compact = ["click=Collapse sidebar", "advance=180"]
+rail, compact_png = capture("Sidebar", *compact)
+hidden, hidden_png = capture("Sidebar", *compact, "click=Hide sidebar", "advance=180")
+restored, _ = capture("Sidebar", *compact, "click=Hide sidebar", "advance=180",
+                      "click=Show sidebar", "advance=180", "click=Expand sidebar", "advance=180")
+assert "Expand sidebar" in rail and "Find component" not in rail
+assert "Show sidebar" in hidden and "Expand sidebar" not in hidden
+assert "Find component" in restored and "Collapse sidebar" in restored
+assert all("Projects" in nodes for nodes in (rail, hidden, restored))
+assert len({hashes["Sidebar/light"], compact_png, hidden_png}) == 3
+assert "Design" in capture("Sidebar", "click=Projects")[0]
+print("Sidebar collapse, hide, restore and nested selection checks passed")

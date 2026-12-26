@@ -575,12 +575,12 @@
     "name": "Sidebar",
     "slug": "sidebar",
     "api": "sidebar",
-    "help": "Navigate between workspaces.",
-    "signature": "sidebar :: proc(ctx: ^Build_Context($M), title: string, entries: []Choice(M), key: core.ID = 0) -> Widget(M)",
-    "file": "packages/application/panels.odin",
-    "code": "return app.sidebar(ctx,\"WORKSPACES\",choices[:])",
+    "help": "Use the toolbar to collapse the gallery or press Cmd B to hide it. Expand Projects below.",
+    "signature": "sidebar :: proc(ctx: ^Build_Context($M), title: string, entries: []Choice(M), key: core.ID = 0, options: Sidebar_Options = {}, header: Maybe(Widget(M)) = nil, details: []Sidebar_Detail = nil) -> Widget(M)",
+    "file": "packages/application/sidebar.odin",
+    "code": "items := [?]app.Choice(Message){\n\tchoices[0], choices[1],\n\t{label=\"Projects\",message=demo(.Close if g.open else .Open),key=3},\n\t{label=\"Design\",message=demo(.Choose,1),key=4},\n}\ndetails := [?]app.Sidebar_Detail{\n\t{icon=\"◇\"}, {icon=\"◎\",badge=\"3\"},\n\t{icon=\"▾\" if g.open else \"▸\",group=\"FOLDERS\"}, {depth=1},\n}\nreturn app.sidebar(ctx,\"WORKSPACES\",items[:4 if g.open else 3],details=details[:])",
     "width": 810,
-    "height": 212
+    "height": 250
   },
   {
     "name": "Skeleton",

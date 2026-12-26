@@ -53,7 +53,7 @@ schedule_animation :: proc(d: ^Desktop($S,$M,$C), start: u64) {
 	budget := u64(1e9/clamp(hz,1,360))
 	now := ui.ticks_ns()
 	record_cost(s,now-start)
-	if d.app.animate == nil || d.session.clock.reduced_motion || !d.app.animate(d.actor.snapshot,d.session.clock) {
+	if d.session.clock.reduced_motion || (!d.session.sidebar.animating && (d.app.animate == nil || !d.app.animate(d.actor.snapshot,d.session.clock))) {
 		if d.pending != 0 { _ = ui.cancel_surface_timer(d.host,d.pending); d.pending = 0 }
 		s.deadline,s.budget = 0,budget
 		return

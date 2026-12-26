@@ -114,6 +114,10 @@ run :: proc(spec: Application($S, $M, $C)) -> bool {
 			current.tokens = tokens
 			current.session.clock = {ui.ticks_ms() - current.start, app.reduced_motion}
 			current.session.clock.reduced_motion ||= desktop_reduced_motion()
+			if current.session.sidebar.pending {
+				hz := ui.surface_refresh_rate(current.host)
+				current.session.sidebar.lead_ms = u64(1000 / clamp(hz,60,360) + 0.5)
+			}
 			application.draw_session(&current.session, current.actor.snapshot, app.view, tokens, viewport)
 			if app.accessibility {
 				desktop_accessibility(current.host, application.inspect(&current.session))

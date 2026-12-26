@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 const web = join(root, 'apps/web');
 const read = path => readFileSync(join(root, path), 'utf8');
 const binary = join(root, 'build/web-gallery');
-const sources = ['primitives','widget','editors','controls','composition','panels','visuals','messages','overlay','data','desktop']
+const sources = ['primitives','widget','editors','controls','composition','panels','sidebar','visuals','messages','overlay','data','desktop']
   .map(file => 'packages/application/' + file + '.odin').concat('packages/cnc_app/desktop.odin');
 const apis = sources.map(file => [file,read(file)]);
 const names = new Map([...read('docs/COMPONENTS.md').matchAll(/^\| (.+?) \| `(\w+)` \| /gm)].map(m => [m[1],m[2]]));
@@ -38,8 +38,8 @@ try {
       const args = ['--preview','click=Components','click=Find component','type='+name,'click='+name];
       if (theme==='dark') args.push('click=Dark theme');
       const { nodes } = JSON.parse(execFileSync(binary,[...args,'screenshot'],{cwd:temp,encoding:'utf8'}));
-      const anchor = nodes.findIndex(n=>n.label==='Reset example');
-      const preview = nodes[anchor+2];
+      const anchor = nodes.findIndex(n=>n.label===help);
+      const preview = nodes[anchor+1];
       const code = nodes[nodes.findIndex(n=>n.label==='apps/workbench/examples.odin')+1].label;
       if (anchor<0 || !preview || !code.includes('return ')) throw Error('Unexpected preview layout for '+name);
       const {x,y,w,h} = preview.bounds;

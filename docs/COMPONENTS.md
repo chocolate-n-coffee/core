@@ -11,6 +11,25 @@ examples for CNC. Each snippet is extracted from the compiled example. Its local
 variables and handlers live in `sample_view` and [gallery.odin](../apps/workbench/gallery.odin).
 The CLI embeds the library in new projects. Gallery code stays in Workbench.
 
+## Components and blocks
+
+Import `cnc:components` for widgets without a desktop host. The same constructors
+remain available through `cnc:cnc_app`. Use `app.sidebar` for a custom navigation
+list with built-in resize, collapse and scrolling.
+
+Blocks combine components for a specific task. For a searchable navigation list,
+import `"cnc:blocks/sidebars"` and pass the full list and current search text.
+
+```odin
+navigation := sidebars.searchable(ctx, items, query, on_search,
+    search_key=901, list_key=500, placeholder="Find component")
+```
+
+The block filters labels case-insensitively and shows the result count. The caller
+owns the query and selection. Supply `details` in the original item order and an
+optional `leading` widget above the search field. See the [Workbench gallery](../apps/workbench/gallery.odin)
+for a complete example.
+
 ## Build a view
 
 Import `app "cnc:cnc_app"`. A view returns one widget. Constructors receive the build
@@ -79,10 +98,36 @@ animation revisions in their dependencies.
   scroller to the end. Clear it to allow reading older messages. For long histories
   use a virtual list. Questionnaire submission requires a selection in each question.
 
+## Sidebar
+
+Pass [sidebar](../packages/application/sidebar.odin) as the navigation slot to
+let the scaffold manage its width and toolbar. A sidebar inside a card or
+custom layout remains an inline menu. The enclosing layout owns its size.
+
+```odin
+nav := app.sidebar(ctx, "WORKSPACES", choices[:])
+return app.scaffold(ctx, body, navigation = nav, presets = false)
+```
+
+The default is 240 pt expanded and 56 pt collapsed. The panel icon and
+Command-B hide or restore the previous mode. Drag the divider to resize,
+double-click to reset, or focus it and press Left, Right or Home. A narrow
+window opens navigation as a drawer. Escape dismisses it. The 144 ms
+transition respects Reduce Motion. The desktop samples the upcoming refresh
+so the first frame already shows movement. Width, mode and the last list offset
+belong to the window session. The application supplies the selected entry.
+
+Pass `options = {width = 260, collapsed_width = 60, resizable = false}` to
+customize the defaults. Set `collapsible = false` to disable the rail. An
+optional `header` can contain search and navigation controls. Each entry may
+have a matching `Sidebar_Detail` with an icon, compact icon, group heading,
+badge and indentation depth. Include child entries only while their parent
+is expanded. Compact buttons retain the full accessible label and tooltip.
+
 ## Verify
 
 ```sh
-odin build apps/workbench -collection:cnc=packages -define:CNC_DEV=true -out:build/gallery
+python3 packages/platform/macos/build.py build apps/workbench -define:CNC_DEV=true -out:build/gallery
 python3 tools/verify_gallery.py
 python3 tools/verify_gallery.py --compare tools/gallery-macos-arm64.json
 build/cnc test --native
@@ -90,7 +135,7 @@ build/cnc test --native
 
 The script renders each example in both themes and exercises input, filtering
 and modal dismissal. The optional baseline compares exact PNG hashes, including
-the local SDL and font rasterizer output. Compare on a matching machine. Use
+the local canvas and font rasterizer output. Compare on a matching machine. Use
 `--record build/candidate.json` to inspect changes before updating the baseline.
 For a single image run `build/gallery --preview click=Components "click=Find component" "type=Chart" click=Chart screenshot`
 and inspect `build/preview.png`. Native tests render each entry and a detached
@@ -152,7 +197,7 @@ panel. They do not automate the OS file and selection dialogs.
 | Select | `select_control` | Choose the active workspace. |
 | Separator | `separator` | Divide neighbouring content. |
 | Sheet | `sheet` | Open a side panel. State B changes the edge. |
-| Sidebar | `sidebar` | Navigate between workspaces. |
+| Sidebar | `sidebar` | Collapse, hide, resize and navigate grouped items. |
 | Skeleton | `skeleton` | Show placeholders while loading. |
 | Slider | `slider` | Drag or use the arrow keys to adjust the value. |
 | Spinner | `spinner` | Animation honours the reduced motion preference. |

@@ -17,6 +17,7 @@ Session :: struct($M: typeid) {
 	arena: mem.Dynamic_Arena,
 	frame: Frame(M),
 	navigation: nav.Navigation,
+	sidebar: Sidebar_Runtime,
 	scroll: map[core.ID]Scroll_State,
 	edits: map[core.ID]^Field_State,
 	input_field, drag_slider: core.ID,
@@ -53,10 +54,11 @@ draw_session :: proc(session: ^Session($M), snapshot: $S, view: proc(S, ^Build_C
 		nodes = make([dynamic]^View_Node(M), 0, 64, allocator),
 		controls = make([dynamic]core.Control, 0, 32, allocator),
 		by_id = make(map[core.ID]^View_Node(M), 32, allocator),
-		scroll = &session.scroll, edits = &session.edits, clock = session.clock, rows = &session.rows, sequence = session.frame_number}
+		sidebar = &session.sidebar, scroll = &session.scroll, edits = &session.edits, clock = session.clock, rows = &session.rows, sequence = session.frame_number}
 	root := view(snapshot, &ctx)
 	build_frame(&session.frame, &ctx, root, session.navigation.scene)
 	frame := &session.frame
+	if !frame.has_sidebar { session.sidebar.animating,session.sidebar.dragging,session.sidebar.pending = false,false,false }
 	nav.sync_focus(&session.navigation, frame.controls[:], frame.modal, frame.scaffold, &frame.shell)
 	sync_field_focus(session)
 	layout := time.tick_since(start)
@@ -74,7 +76,7 @@ draw_session :: proc(session: ^Session($M), snapshot: $S, view: proc(S, ^Build_C
 	if session.frame_number % 120 == 0 {
 		stale := make([dynamic]core.ID, 0, 8, allocator)
 		for id, entry in session.scroll {
-			if session.frame_number - entry.frame > 120 && id not_in session.frame.by_id { append(&stale, id) }
+			if id != session.sidebar.scroll && session.frame_number - entry.frame > 120 && id not_in session.frame.by_id { append(&stale, id) }
 		}
 		for id in stale { delete_key(&session.scroll, id) }
 		clear(&stale)
@@ -111,6 +113,7 @@ input_session :: proc(session: ^Session($M), input: core.Input) -> bool {
 		}
 	}
 	if event, ok := activation.?; ok {
+		if event.id == SIDE_TOGGLE || event.id == SIDE_COLLAPSE { return sidebar_change(session,event.id) }
 		node := frame.by_id[event.id]
 		if node == nil { return changed }
 		if node.widget.close_drawer && session.navigation.scene.drawer != .None {

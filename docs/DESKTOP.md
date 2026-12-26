@@ -1,4 +1,4 @@
-# Desktop APIs in CNC 0.0.32
+# Desktop APIs in CNC 0.0.33
 
 ## Renderer selection
 

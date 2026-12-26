@@ -7,6 +7,8 @@ tasks:
     inputs:
       - odin/**/*.odin
       - /packages/application/**/*.odin
+      - /packages/components/**/*.odin
+      - /packages/blocks/**/*.odin
       - /packages/cnc_*/**/*.odin
       - /packages/cnc_ui/assets/**/*
       - /packages/domain/**/*.odin

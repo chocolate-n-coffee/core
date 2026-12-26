@@ -31,7 +31,7 @@ unchanged tasks. The linked package picks up regenerated files on refresh.
 
 Run `moon run astro:build` from the CNC root, then `npm pack ./packages/astro`.
 In the consuming project install the resulting tarball with
-`bun add /path/to/cnc-astro-0.0.32.tgz`. The tarball includes all runtime
+`bun add /path/to/cnc-astro-0.0.33.tgz`. The tarball includes all runtime
 assets. No compiler or manual public folder copy is needed for the built-in
 widgets. This package has not been published to npm.
 
