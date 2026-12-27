@@ -3,12 +3,11 @@ package floating
 
 import "core:testing"
 import ui "cnc:components"
-import theme "cnc:cnc_theme"
 
 @(test)
 floating_controls_keep_actions_and_keys :: proc(t: ^testing.T) {
 	defer free_all(context.temp_allocator)
-	ctx := ui.Build_Context(int){allocator=context.temp_allocator,theme=theme.LIGHT}
+	ctx := ui.Build_Context(int){allocator=context.temp_allocator}
 	nav := sidebar(&ctx,"ROOMS",{{label="Team",message=7,key=2,selected=true}},44)
 	testing.expect(t,nav.glass_radius != nil && nav.sidebar != nil)
 	list := nav.children[1]
