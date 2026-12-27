@@ -153,6 +153,10 @@ run :: proc(spec: Application($S, $M, $C)) -> bool {
 			current := cast(^Desktop(S, M, C))user
 			return application.input_session(&current.session, event)
 		},
+		dragging_divider = proc(user: rawptr) -> bool {
+			current := cast(^Desktop(S,M,C))user
+			return current.app.native == nil && application.dragging_divider(&current.session)
+		},
 		native = proc(user: rawptr, host: ^ui.Surface, event: ui.Native_Event) -> bool {
 			current := cast(^Desktop(S, M, C))user
 			when #config(CNC_DEV, false) {
@@ -211,6 +215,10 @@ sync_panel :: proc(d: ^Desktop($S,$M,$C)) {
 			handled := application.input_session(&current.panel_session,event)
 			if handled { ui.request_redraw(current.host) }
 			return handled
+		},
+		dragging_divider = proc(user: rawptr) -> bool {
+			current := cast(^Desktop(S,M,C))user
+			return application.dragging_divider(&current.panel_session)
 		},
 		native = proc(user: rawptr, host: ^ui.Surface, event: ui.Native_Event) -> bool {
 			current := cast(^Desktop(S,M,C))user

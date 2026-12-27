@@ -25,6 +25,7 @@ foreign {
 	cnc_show :: proc(w: ^NS.Window) ---
 	cnc_close :: proc(w: ^NS.Window) ---
 	cnc_wait :: proc(ms: i32) ---
+	cnc_flush_divider :: proc(w: ^NS.Window) ---
 	cnc_wait_for_layout :: proc(w: ^NS.Window, waiting: bool) ---
 	cnc_wake :: proc() ---
 	cnc_now :: proc() -> u64 ---
@@ -139,6 +140,7 @@ present_surface :: proc(host: ^Surface) -> bool {
 		return true
 	}
 	host.promoted ||= host.canvas.metal
+	if was_waiting { cnc_flush_divider(host.window) }
 	spec.frame(spec.user,&host.canvas,{0,0,w,h})
 	ok := cnc_finish(host.canvas.handle)
 	if was_waiting && !host.closing { cnc_wait_for_layout(host.window,false) }

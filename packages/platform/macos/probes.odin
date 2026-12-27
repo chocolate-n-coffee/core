@@ -22,3 +22,10 @@ test_resize :: proc(host: ^Surface,w,h: i32) -> bool {
 	request_redraw(host)
 	return true
 }
+
+foreign {
+	cnc_test_divider :: proc(window: ^NS.Window,x,y: f32) -> bool ---
+}
+test_divider :: proc(host: ^Surface,x,y: f32) -> bool {
+	return cnc_test_divider(host.window,x,y)
+}

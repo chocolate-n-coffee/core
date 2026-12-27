@@ -22,6 +22,7 @@ Session :: struct($M: typeid) {
 	scroll: map[core.ID]Scroll_State,
 	edits: map[core.ID]^Field_State,
 	input_field, drag_slider: core.ID,
+	drag_x: f32,
 	frame_number: u64,
 	profile: Frame_Profile,
 	retained, rows: Retained_Scene(M),

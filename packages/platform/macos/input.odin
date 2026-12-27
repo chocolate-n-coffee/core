@@ -16,6 +16,9 @@ receive_input :: proc "c" (user: rawptr, i: ^Mac_Input) -> bool {
 	host := cast(^Surface)user
 	context = host.ctx
 	if host.closing { return false }
+	if i.kind == 22 { // QueryDivider
+		return host.buttons == {.Left} && host.app.dragging_divider != nil && host.app.dragging_divider(host.app.user)
+	}
 	if i.kind == 21 { request_redraw(host); return true }
 	e := Native_Event{kind=Native_Event_Kind(i.kind), window=host.id, timestamp_ns=ticks_ns(),
 		x=i.x,y=i.y,dx=i.dx,dy=i.dy, keycode=u32(i.key), scancode=u32(i.scan),

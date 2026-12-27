@@ -75,6 +75,11 @@ sync_field_focus :: proc(session: ^Session($M)) {
 	}
 }
 
+dragging_divider :: proc(session: ^Session($M)) -> bool {
+	node := session.frame.by_id[session.drag_slider]
+	return session.drag_slider != 0 && node != nil && node.widget.kind == .Divider && node.widget.on_value != nil
+}
+
 native_session :: proc(session: ^Session($M), event: core.Native_Event) -> bool {
 	if sidebar_native(session,event) { return true }
 	ref := session.ref
@@ -102,20 +107,30 @@ native_session :: proc(session: ^Session($M), event: core.Native_Event) -> bool 
 				anchor := hit.edit.edit.anchor if .Shift in event.modifiers else cursor
 				core.text_edit_set_selection(&hit.edit.edit, anchor, cursor)
 			} else {
-				session.drag_slider = hit.id
+				session.drag_slider, session.drag_x = hit.id, event.x
 				_ = slider_at(ref, hit, event.x)
 			}
 			return true
 		}
 	case .Pointer_Move:
 		if .Left not_in event.buttons { return false }
-		if slider := frame.by_id[session.drag_slider]; slider != nil { return slider_at(ref, slider, event.x) }
+		if slider := frame.by_id[session.drag_slider]; slider != nil {
+			session.drag_x = event.x
+			return slider_at(ref, slider, event.x)
+		}
 		if node != nil && node.edit != nil && session.navigation.scene.interaction.pressed == node.id {
 			core.text_edit_set_selection(&node.edit.edit, node.edit.edit.anchor, field_offset(node, event.x, event.y))
 			return true
 		}
 	case .Pointer_Up:
-		if event.button == .Left { session.drag_slider = 0 }
+		if event.button == .Left {
+			// A release can be the last position sampled for this frame.
+			// Still let legacy input clear the pressed control below.
+			if event.x != session.drag_x && dragging_divider(session) {
+				_ = slider_at(ref, frame.by_id[session.drag_slider], event.x)
+			}
+			session.drag_slider = 0
+		}
 	case .Key_Down:
 		if _, popup := frame.popup_dismiss.?; popup && event.key == .Down && node != nil && node.edit != nil {
 			options := frame.controls[frame.popup_first_control:]

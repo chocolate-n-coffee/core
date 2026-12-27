@@ -20,6 +20,8 @@ Surface_App :: struct {
 	// Called on the UI thread with the window still alive. Work delivery
 	// for this window ends before stopping is called.
 	stopping: proc(user: rawptr, host: ^Surface),
+	// Opt in only while left drags are absolute divider positions.
+	dragging_divider: proc(user: rawptr) -> bool,
 }
 
 @(private)

@@ -9,12 +9,13 @@ typedef struct {
 typedef bool (*Receiver)(void *,Input *);
 enum { Move, Down, Up, Enter, Leave, Scroll, KeyDown, KeyUp, Text, Editing,
        Focus, Blur, Close, Scale, Theme, Clipboard, DropBegin, DropPosition,
-       DropFile, DropText, DropComplete, Redraw };
+       DropFile, DropText, DropComplete, Redraw, QueryDivider };
 @interface CNCView : NSView <NSTextInputClient,NSWindowDelegate,NSDraggingDestination>
 @property void *host;
 @property Receiver receive;
 @property BOOL editing;
 @property BOOL waitingForLayout;
+@property(strong) NSEvent *pendingDivider;
 @property(strong) NSMutableArray<NSEvent*> *deferred;
 @property NSRect caret,dragArea;
 @property(copy) NSString *marked;

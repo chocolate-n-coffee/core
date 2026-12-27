@@ -166,7 +166,7 @@ POINTER(mouseEntered,Enter) POINTER(mouseExited,Leave)
 -(void)windowDidResize:(NSNotification*)n { [self send:(Input){.kind=Redraw}]; }
 -(void)windowDidChangeBackingProperties:(NSNotification*)n { [self send:(Input){.kind=Scale}]; }
 -(void)windowDidBecomeKey:(NSNotification*)n { [self send:(Input){.kind=Focus}]; }
--(void)windowDidResignKey:(NSNotification*)n { [self send:(Input){.kind=Blur}]; }
+-(void)windowDidResignKey:(NSNotification*)n { self.pendingDivider=nil; [self send:(Input){.kind=Blur}]; }
 -(void)viewDidChangeEffectiveAppearance { [super viewDidChangeEffectiveAppearance]; [self send:(Input){.kind=Theme}]; }
 -(NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {
     [self send:(Input){.kind=DropBegin}]; return NSDragOperationCopy;
@@ -215,6 +215,7 @@ void *cnc_window(void *host,Receiver receive,const char *title,int w,int h,float
 void cnc_show(NSWindow *w) { [w makeKeyAndOrderFront:nil]; }
 void cnc_close(void *handle) {
     NSWindow *w=(__bridge_transfer NSWindow*)handle;
+    ((CNCView*)w.contentView).pendingDivider=nil;
     ((CNCView*)w.contentView).host=NULL;
     ((CNCView*)w.contentView).deferred=nil;
     if(w.attachedSheet) [w endSheet:w.attachedSheet returnCode:NSModalResponseCancel];
@@ -233,24 +234,61 @@ void cnc_wait_for_layout(NSWindow *w,bool waiting) {
     view.deferred=nil;
 }
 
-static BOOL deferInput(NSEvent *event) {
+// Only one window can own the current left-button gesture. An ordered
+// event for another window ends the run of consecutive positions.
+static __weak CNCView *pendingOwner;
+
+// An already captured divider uses the previous layout's parent bounds.
+// Deliver its latest position before building the frame that just became ready.
+void cnc_flush_divider(NSWindow *w) {
+    CNCView *view=(CNCView*)w.contentView;
+    if(pendingOwner==view) pendingOwner=nil;
+    NSEvent *event=view.pendingDivider;
+    view.pendingDivider=nil;
+    if(event) [NSApp sendEvent:event];
+}
+
+static BOOL dividerPosition(NSEvent *event) {
+    return event.type==NSEventTypeLeftMouseDragged || event.type==NSEventTypeLeftMouseUp;
+}
+
+static void dispatchInput(NSEvent *event) {
     const NSEventMask ordered=NSEventMaskKeyDown|NSEventMaskKeyUp|
         NSEventMaskLeftMouseDown|NSEventMaskLeftMouseUp|NSEventMaskLeftMouseDragged|
         NSEventMaskRightMouseDown|NSEventMaskRightMouseUp|NSEventMaskRightMouseDragged|
         NSEventMaskOtherMouseDown|NSEventMaskOtherMouseUp|NSEventMaskOtherMouseDragged;
-    if(!(ordered & NSEventMaskFromType(event.type))) return NO;
+    if(!(ordered & NSEventMaskFromType(event.type))) { [NSApp sendEvent:event]; return; }
     CNCView *view=(CNCView*)event.window.contentView;
-    if(![view isKindOfClass:CNCView.class] || !view.waitingForLayout) return NO;
+    CNCView *owner=pendingOwner;
+    if(owner && owner!=view && owner.pendingDivider) cnc_flush_divider(owner.window);
+    if(![view isKindOfClass:CNCView.class]) { [NSApp sendEvent:event]; return; }
+    // Never cross a queued key, click or release. A new down must first
+    // hit-test against the layout produced by the preceding gesture.
+    if(dividerPosition(event) && !view.deferred.count &&
+       view.pendingDivider.type!=NSEventTypeLeftMouseUp && [view send:(Input){.kind=QueryDivider}]) {
+        // Also handle a burst already in AppKit after a slow frame. Peek
+        // with Any so a masked search cannot skip another window or key.
+        while(event.type==NSEventTypeLeftMouseDragged) {
+            NSEvent *next=[NSApp nextEventMatchingMask:NSEventMaskAny untilDate:NSDate.distantPast inMode:NSDefaultRunLoopMode dequeue:NO];
+            if(!next || next.window!=event.window || !dividerPosition(next)) break;
+            event=[NSApp nextEventMatchingMask:NSEventMaskAny untilDate:NSDate.distantPast inMode:NSDefaultRunLoopMode dequeue:YES];
+        }
+        if(view.waitingForLayout) {
+            pendingOwner=view;
+            view.pendingDivider=event;
+            return;
+        }
+    }
+    if(!view.waitingForLayout) { [NSApp sendEvent:event]; return; }
     if(!view.deferred) view.deferred=[NSMutableArray new];
     [view.deferred addObject:event];
-    return YES;
 }
 
 void cnc_wait(int ms) {
     @autoreleasepool {
         NSDate *until=ms<0?NSDate.distantFuture:[NSDate dateWithTimeIntervalSinceNow:ms/1000.0];
         NSEvent *e=[NSApp nextEventMatchingMask:NSEventMaskAny untilDate:until inMode:NSDefaultRunLoopMode dequeue:YES];
-        if(e && !deferInput(e)) [NSApp sendEvent:e];
+        if(e) dispatchInput(e);
         [NSApp updateWindows];
     }
 }
