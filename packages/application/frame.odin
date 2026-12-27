@@ -12,7 +12,7 @@ View_Node :: struct($M: typeid) {
 	canvas: ^Canvas,
 	id: core.ID,
 	zone: core.Zone,
-	interactive: bool,
+	interactive, portal_root: bool,
 	edit: ^Field_State,
 	parent: ^View_Node(M),
 	subtree_end: int,
@@ -32,6 +32,8 @@ Frame :: struct($M: typeid) {
 	sequence: u64,
 	rows: ^Retained_Scene(M),
 	layout_reused, paint_reused: int,
+	modal_depth: int,
+	refresh: bool,
 	scaffold, has_sidebar: bool,
 	sidebar: ^Sidebar_Runtime,
 	shell: core.Scaffold_Layout,
@@ -177,8 +179,13 @@ build_node :: proc(frame: ^Frame($M), widget: Widget(M), inherited: ^theme.Theme
 			node.widget.face = .Mono_Bold if style.face == .Mono else .Bold
 		}
 	}
+	if widget.kind==.Card && widget.panel==nil && widget.background==nil {
+		node.widget.panel=node.colors.panel
+	}
 	node.layout.box = widget.box
+	if style,ok:=node.widget.panel.?; ok && style.clip { node.layout.box.clip=true }
 	node.layout.user = node
+	if widget.split != nil { node.layout.arrange_width = size_split(M) }
 	if widget.box.scroll {
 		if frame.has_sidebar && zone == .Navigation { frame.sidebar.scroll = node.id }
 		entry := frame.scroll^[node.id]
@@ -234,6 +241,8 @@ build_node :: proc(frame: ^Frame($M), widget: Widget(M), inherited: ^theme.Theme
 register_region :: proc(frame: ^Frame($M), from: int) {
 	for index := from; index < len(frame.nodes); index += 1 {
 		node := frame.nodes[index]
+		if node.widget.suggestions!=nil { register_suggestions(node) }
+		if node.widget.scroll_handle!=nil { update_scroll(frame,index) }
 		register_node(frame, node)
 		if node.widget.kind == .Virtual_List { materialize_rows(frame, node) }
 	}
@@ -358,6 +367,10 @@ paint_frame :: proc(frame: ^Frame($M), viewport: core.Rect, tokens: theme.Theme,
 			fill(frame.canvas, viewport, tokens.colors.shade)
 		}
 		if node.layout.clip.w <= 0 || node.layout.clip.h <= 0 { continue }
+		if ancestor:=rounded_ancestor(node); ancestor!=nil {
+			paint_clipped(node,interaction,node.layout.clip,ancestor)
+			continue
+		}
 		frame.canvas->set_clip(node.layout.clip)
 		if radius, ok := node.widget.glass_radius.?; ok && glass_end < 0 {
 			r := node.layout.bounds
@@ -403,7 +416,9 @@ paint_node :: proc(node: ^View_Node($M), interaction: core.Interaction) {
 	canvas := node.canvas
 	tokens := node.colors
 	p := tokens.colors
-	if w.glass_radius == nil {
+	if style,ok:=w.panel.?; ok {
+		paint_panel(node,style)
+	} else if w.glass_radius == nil {
 		if color, explicit := w.background.?; explicit { fill(canvas, r, color) }
 		else if w.kind == .Card { canvas->fill_rounded(r, tokens.radius.lg, p.elevated) }
 	}

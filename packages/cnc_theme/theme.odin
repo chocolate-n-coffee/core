@@ -29,7 +29,14 @@ Text_Style :: struct {
 }
 Text_Role :: enum { Navigation, Metadata, Message, Heading, Code }
 
+Panel_Style :: struct {
+	fill, border, shadow: Color,
+	radius, border_width, elevation: f32,
+	clip: bool,
+}
+
 Theme :: struct {
+	panel: Maybe(Panel_Style),
 	styles: [Text_Role]Text_Style,
 	components: Component_Metrics,
 	colors: Palette,

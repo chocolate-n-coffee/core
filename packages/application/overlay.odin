@@ -72,7 +72,10 @@ combobox :: proc(ctx: ^Build_Context($M), field: Widget(M), filtered: []Choice(M
 }
 
 command_palette :: proc(ctx: ^Build_Context($M), trigger, search: Widget(M), matches: []Choice(M),
-	open: bool, on_dismiss: M) -> Widget(M) {
+	open: bool, on_dismiss: M, selection:^Selection=nil) -> Widget(M) {
+	if selection!=nil && open {
+		return dialog(ctx,trigger,card(ctx,{suggestions(ctx,search,matches,selection,on_dismiss)}),true,on_dismiss)
+	}
 	content := card(ctx, {search, menu(ctx, matches)})
 	content.box.align = .Stretch
 	return dialog(ctx, trigger, content, open, on_dismiss)
@@ -120,6 +123,7 @@ place_portals :: proc(frame: ^Frame($M), interaction: core.Interaction) {
 		if w.modal {
 			clear(&frame.controls)
 			frame.modal = true
+			frame.modal_depth += 1
 			frame.modal_dismiss = w.on_dismiss
 			frame.modal_layer = len(frame.nodes)
 			frame.modal_shade = w.placement != .Below
@@ -127,6 +131,7 @@ place_portals :: proc(frame: ^Frame($M), interaction: core.Interaction) {
 		first := len(frame.nodes)
 		panel := build_node(frame, portal.content, anchor.colors, anchor.zone, anchor.id, 1, true)
 		panel.parent = anchor
+		panel.portal_root = true
 		panel.layout.box.clip = true
 		metrics := anchor.colors.components
 		wide := max(1,metrics.sheet)
@@ -161,7 +166,7 @@ place_portals :: proc(frame: ^Frame($M), interaction: core.Interaction) {
 			frame.popup_bounds, frame.popup_anchor = bounds, anchor.layout.clip
 			frame.popup_first_control = len(frame.controls)
 		}
-		core.place_measured(&panel.layout, bounds, bounds)
+		core.place_measured(&panel.layout, bounds, viewport)
 		register_region(frame, first)
 	}
 }

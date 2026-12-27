@@ -532,7 +532,7 @@
     "slug": "resizable",
     "api": "split_pane",
     "help": "Drag the divider or adjust it with the keyboard.",
-    "signature": "split_pane :: proc(ctx: ^Build_Context($M), left, right: Widget(M), ratio: f32, on_resize: proc(f32) -> M, key: core.ID = 0) -> Widget(M)",
+    "signature": "split_pane :: proc(ctx: ^Build_Context($M), left, right: Widget(M), ratio: f32, on_resize: proc(f32) -> M, key: core.ID = 0, options: Maybe(Split_Options) = nil) -> Widget(M)",
     "file": "packages/application/data.odin",
     "code": "return app.split_pane(ctx,app.surface(detail,p.hover),app.surface(app.text(ctx,\n\t\"Preview\"),p.sidebar),g.value,change_value)",
     "width": 810,

@@ -41,6 +41,7 @@ Layout_Node :: struct {
 	box: Box,
 	children: []^Layout_Node,
 	measure: Measure_Box,
+	arrange_width: proc(rawptr,f32),
 	user: rawptr,
 	offset: f32,
 
@@ -127,6 +128,7 @@ layout_width :: proc(node: ^Layout_Node, width: f32) {
 	node.bounds.w = max(0, width)
 	p := node.box.padding
 	inner := max(0, width - p.left - p.right)
+	if node.arrange_width != nil { node.arrange_width(node.user,inner) }
 	if node.box.flow == .Row {
 		share := layout_share(node, inner, true)
 		for child in node.children { layout_width(child, shared_size(child, inner, true, share)) }

@@ -72,6 +72,7 @@ files := [?]Template_File{
 	{"apps/app/workspace/navigation.odin", #load("templates/workspace/navigation.odin")},
 	{"packages/application/composition.odin", #load("../../packages/application/composition.odin")},
 	{"packages/application/controls.odin", #load("../../packages/application/controls.odin")},
+	{"packages/application/workspace.odin", #load("../../packages/application/workspace.odin")},
 	{"packages/application/data.odin", #load("../../packages/application/data.odin")},
 	{"packages/application/frame.odin", #load("../../packages/application/frame.odin")},
 	{"packages/application/overlay.odin", #load("../../packages/application/overlay.odin")},
@@ -146,7 +147,7 @@ files := [?]Template_File{
 	{"README.md", #load("templates/README.md")},
 }
 
-VERSION :: "0.0.35"
+VERSION :: "0.0.36"
 USAGE :: "Usage: cnc create [project-name] | add charts | add --path DIRECTORY | platform add web|macos|linux|windows | doctor | build [--target web|macos|linux|windows] | dev [--native] [--target web|macos|linux|windows] | live | profile | click | type | record | replay | test | inspect | screenshot | bench | mcp | release | bundle [--app NAME]"
 
 main :: proc() {
@@ -201,6 +202,7 @@ run :: proc(args: []string) -> int {
 		append(&command, "python3", "-c", #load("desktop.py", string), VERSION)
 		append(&command, ..args)
 		if args[0] == "mcp" {
+			append(&command, #load("../storybook/workspace/main.odin", string))
 			append(&command, #load("../web/src/gallery.json", string),
 			       #load("../../docs/DESKTOP.md", string), #load("../../docs/COMPONENTS.md", string))
 		}

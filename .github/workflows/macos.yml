@@ -49,5 +49,8 @@ jobs:
           node tools/verify_astro.cjs
           node tools/verify_web.cjs
           node tools/verify_compact.cjs
+          python3 packages/platform/macos/build.py build apps/storybook/workspace -out:build/workspace
+          python3 packages/platform/web/build.py apps/storybook/workspace build/stories
+          node tools/verify_workspace.cjs
       - name: Verify local bundle
         run: build/cnc release

@@ -148,3 +148,21 @@ code_block :: components.code_block
 rich_text :: components.rich_text
 rich_text_editor :: components.rich_text_editor
 on_surface :: components.on_surface
+
+Transition :: components.Transition
+retarget :: components.retarget
+Scroll_Metrics :: components.Scroll_Metrics
+Scroll_Handle :: components.Scroll_Handle
+Scroll_Jump :: components.Scroll_Jump
+jump_scroll :: components.jump_scroll
+Focus_Handle :: components.Focus_Handle
+Focus_Result :: components.Focus_Result
+request_focus :: components.request_focus
+Row_Interaction :: components.Row_Interaction
+Split_Options :: components.Split_Options
+Split_Mode :: components.Split_Mode
+split_sizes :: components.split_sizes
+Selection :: components.Selection
+select_choice :: components.select_choice
+suggestions :: components.suggestions
+panel :: components.panel

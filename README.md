@@ -1,4 +1,4 @@
-# CNC 0.0.35 · macOS preview
+# CNC 0.0.36 · macOS preview
 
 CNC is an Odin toolkit for desktop apps. Compose widgets in one
 `cnc_app` view and send typed messages to an actor. Layout, focus,
@@ -6,6 +6,17 @@ text editing behavior, themes, and actor transitions can be tested
 without opening an OS window.
 
 [Desktop APIs and live tooling](docs/DESKTOP.md) · [Native benchmarks](benchmarks/hello/V017.md)
+
+## Workspace stories
+
+Try [seven shared Storybook examples](apps/storybook/workspace/main.odin) on
+macOS and the web. They cover streaming scroll anchors, nested dialog focus,
+rounded panels, row actions, interruptible motion, command suggestions and
+responsive split panes. The [workspace guide](docs/COMPONENTS.md#workspace-stories)
+includes build commands, lifetime rules and fallback behavior.
+
+The MCP tool `get_workspace_story` accepts `{"story":"split"}` and returns
+the source snippet and its guide. Rebuild the CLI to refresh embedded examples.
 
 ## Compact controls
 

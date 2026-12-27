@@ -286,3 +286,65 @@ paint_control_icons :: proc(node: ^View_Node($M), ink: theme.Color) {
 		c->text(w.label,x,r.y+(r.h-c->line_height(size,w.face))/2,size,ink,right-x,w.face)
 	}
 }
+
+@(private)
+rounded_ancestor :: proc(n:^View_Node($M)) -> ^View_Node(M) {
+	if n.portal_root { return nil }
+	for a:=n.parent; a!=nil; a=a.parent {
+		if style,ok:=a.widget.panel.?; ok && style.clip && style.radius>0 { return a }
+		if a.portal_root { break }
+	}
+	return nil
+}
+
+@(private)
+paint_panel :: proc(n:^View_Node($M), style:theme.Panel_Style) {
+	c,r:=n.canvas,n.layout.bounds
+	radius:=clamp(style.radius,0,min(r.w,r.h)/2)
+	if style.elevation>0 && style.shadow.a>0 && rounded_ancestor(n)==nil {
+		c->set_clip(n.layout.inherited_clip)
+		shadow:=style.shadow
+		shadow.a=max(1,shadow.a/4)
+		for i in 1..=4 {
+			d:=style.elevation*f32(i)/4
+			c->fill_rounded({r.x-d,r.y-d+style.elevation/2,r.w+2*d,r.h+2*d},radius+d,shadow)
+		}
+		c->set_clip(n.layout.clip)
+	}
+	b:=clamp(style.border_width,0,min(r.w,r.h)/2) if style.border.a>0 else 0
+	if b>0 { c->fill_rounded(r,radius,style.border) }
+	c->fill_rounded({r.x+b,r.y+b,r.w-2*b,r.h-2*b},max(0,radius-b),style.fill)
+}
+
+// The portable canvas exposes rectangular scissors. Split just the corner
+// regions into disjoint device-pixel bands and paint the middle in one pass.
+@(private)
+paint_clipped :: proc(n:^View_Node($M), input:core.Interaction, clip:core.Rect, parent:^View_Node(M)) {
+	if clip.w<=0 || clip.h<=0 { return }
+	if parent==nil {
+		saved:=n.layout.clip
+		n.layout.clip=clip
+		n.canvas->set_clip(clip)
+		paint_node(n,input)
+		if n.layout.scroll_limit>0 { n.canvas->set_clip(clip); paint_scrollbar(n) }
+		n.layout.clip=saved
+		return
+	}
+	r:=parent.layout.bounds
+	radius:=min(parent.widget.panel.?.radius,min(r.w,r.h)/2)
+	outer:=rounded_ancestor(parent)
+	scale:=max(1,n.canvas.scale)
+	y:=clip.y
+	end:=clip.y+clip.h
+	for y<end {
+		next:=min(end,(math.floor(y*scale)+1)/scale)
+		if y>=r.y+radius && y<r.y+r.h-radius { next=min(end,r.y+r.h-radius) }
+		if next<=y { break }
+		mid:=(y+next)/2
+		dy:=max(0,r.y+radius-mid,mid-(r.y+r.h-radius))
+		dx:=radius-math.sqrt(max(0,radius*radius-dy*dy))
+		band:=core.Rect{r.x+dx,y,max(0,r.w-2*dx),next-y}
+		paint_clipped(n,input,core.intersect(clip,band),outer)
+		y=next
+	}
+}

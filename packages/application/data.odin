@@ -97,11 +97,22 @@ tree :: proc(ctx: ^Build_Context($M), entries: []Tree_Item(M)) -> Widget(M) {
 }
 
 split_pane :: proc(ctx: ^Build_Context($M), left, right: Widget(M), ratio: f32,
-	on_resize: proc(f32) -> M, key: core.ID = 0) -> Widget(M) {
+	on_resize: proc(f32) -> M, key: core.ID = 0, options: Maybe(Split_Options) = nil) -> Widget(M) {
 	position := clamp(ratio, 0.05, 0.95)
 	divider := Widget(M){kind = .Divider, key = key, value = position, step = 0.05, on_value = on_resize,
 		box = {width = core.fixed(9), height = core.grow()}}
-	return row(ctx, {expanded(left, position), divider, expanded(right, 1 - position)}, align = .Stretch)
+	panes := row(ctx, {expanded(left, position), divider, expanded(right, 1 - position)}, align = .Stretch)
+	if limits,ok:=options.?; ok {
+		panes.split,panes.value = limits,clamp(ratio,0,1)
+		for &child in panes.children { child.box.clip = true }
+		if limits.mode != .Normal {
+			panes.children[1].disabled = true
+			panes.children[1].on_value = nil
+			hidden := 0 if limits.mode==.Collapse_Left || limits.mode==.Maximize_Right else 2
+			panes.children[hidden].disabled = true
+		}
+	}
+	return panes
 }
 
 Date :: struct {year, month, day: int}

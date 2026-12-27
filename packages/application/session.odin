@@ -23,6 +23,10 @@ Session :: struct($M: typeid) {
 	edits: map[core.ID]^Field_State,
 	input_field, drag_slider: core.ID,
 	drag_x: f32,
+	pointer_x, pointer_y: f32,
+	pointer_valid: bool,
+	modal_history: [dynamic]core.ID,
+	observed: map[^Row_Interaction]bool,
 	frame_number: u64,
 	profile: Frame_Profile,
 	retained, rows: Retained_Scene(M),
@@ -40,6 +44,8 @@ destroy_session :: proc(session: ^Session($M)) {
 	sweep_scene(&session.rows, true)
 	destroy_fields(&session.edits)
 	delete(session.scroll)
+	delete(session.modal_history)
+	delete(session.observed)
 	mem.dynamic_arena_destroy(&session.arena)
 	session^ = {}
 }
@@ -79,7 +85,7 @@ draw_session :: proc(session: ^Session($M), snapshot: $S, view: proc(S, ^Build_C
 	build_frame(&session.frame, &ctx, root, session.navigation.scene)
 	frame := &session.frame
 	if !frame.has_sidebar { session.sidebar.animating,session.sidebar.dragging,session.sidebar.pending = false,false,false }
-	nav.sync_focus(&session.navigation, frame.controls[:], frame.modal, frame.scaffold, &frame.shell)
+	sync_workspace(session,root)
 	sync_field_focus(session)
 	layout := time.tick_since(start)
 	if present == nil {
@@ -109,6 +115,24 @@ draw_session :: proc(session: ^Session($M), snapshot: $S, view: proc(S, ^Build_C
 
 input_session :: proc(session: ^Session($M), input: core.Input) -> bool {
 	frame := &session.frame
+	if input.kind==.Key {
+		n := frame.by_id[session.navigation.scene.interaction.focused]
+		if input.repeat && input.key==.Enter && n!=nil && n.widget.suggestions!=nil { return true }
+		if suggestion_key(session,n,input.key) { return true }
+	}
+	moved := false
+	if input.kind==.Move || input.kind==.Down || input.kind==.Up || input.kind==.Leave {
+		session.pointer_x,session.pointer_y = input.x,input.y
+		session.pointer_valid = input.kind!=.Leave
+		if len(session.observed)>0 {
+			for n in frame.nodes[max(0,frame.modal_layer):] {
+				if h:=n.widget.row_interaction; h!=nil && h.hovered != (session.pointer_valid && core.contains(n.layout.clip,input.x,input.y)) {
+					moved=true
+					break
+				}
+			}
+		}
+	}
 	if frame.modal {
 		outside := input.kind == .Down && !core.contains(frame.modal_bounds, input.x, input.y)
 		escape := input.kind == .Key && input.key == .Escape
@@ -142,7 +166,7 @@ input_session :: proc(session: ^Session($M), input: core.Input) -> bool {
 		}
 		if message, present := node.widget.on_press.?; present { return state.send(session.ref, message) }
 	}
-	return changed
+	return changed || moved
 }
 
 @(private)

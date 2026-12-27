@@ -83,7 +83,7 @@ dispatch :: proc(session: ^app.Session($M),kind: int,x,y,dy: f32,key,mods,n: int
 foreign browser {
 	node :: proc "c" (id,parent: u64, kind,hint: int, x,y,w,h,cx,cy,cw,ch,size,value: f32,
 		label: rawptr,n: int, placeholder: rawptr,pn: int, flags: int, step: f32, limit: int,
-		fill,ink,border: u32, radius: f32, help: rawptr,hn: int,face:int,line:f32) -> bool ---
+		fill,ink,border: u32, radius: f32, help: rawptr,hn: int,face:int,line:f32,menu,active:u64,shadow:u32,elevation,border_width:f32) -> bool ---
 }
 
 presenter :: proc($M: typeid) -> proc(app.Surface_Node(M)) -> bool {
@@ -96,16 +96,22 @@ presenter :: proc($M: typeid) -> proc(app.Surface_Node(M)) -> bool {
 			int(item.on_context!=nil)<<11 | int(item.code)<<12 |
 			int(item.icons.leading!=nil || item.icons.trailing!=nil)<<13 |
 			int(len(item.children)>0)<<14 | int(item.min_rows>0)<<15 |
-			int(item.kind==.Text && item.wrap && item.line_height>0)<<16
+			int(item.kind==.Text && item.wrap && item.line_height>0)<<16 | int(item.move_focus)<<17 | int(item.has_focus)<<20 | int(item.panel!=nil)<<18
+		style:=item.panel.? or_else theme.Panel_Style{}
+		flags |= int(style.clip)<<19
+		menu,active:u64
+		if list:=item.suggestions; list!=nil { menu,active=u64(list.menu),u64(list.active) }
 		return node(u64(info.id),u64(info.parent),int(item.kind),int(item.surface_hint),
 			r.x,r.y,r.w,r.h,clip.x,clip.y,clip.w,clip.h,item.font_size,item.value,
 			raw_data(item.label),len(item.label),raw_data(item.placeholder),len(item.placeholder),
 			flags,item.step,item.digit_limit,transmute(u32)info.look.fill,transmute(u32)info.look.ink,
-			transmute(u32)info.look.border,info.look.radius,raw_data(item.hint),len(item.hint),int(item.face),item.line_height)
+			transmute(u32)info.look.border,info.look.radius,raw_data(item.hint),len(item.hint),int(item.face),item.line_height,menu,active,
+			transmute(u32)style.shadow,style.elevation,style.border_width)
 	}
 }
 
 action :: proc(session: ^app.Session($M), id: core.ID, n: int, value: f32) -> bool {
+	if n == -3 { return app.surface_focus(session,id) }
 	if n == -2 { return app.set_control_value(session,id,value) }
 	if n == -1 { return app.click(session,id) }
 	return app.replace_text(session,id,input_text(n))

@@ -40,3 +40,45 @@ and scoped themes.
 moon run storybook:build
 ./build/storybook --catalog
 ```
+
+## Workspace stories
+
+Run the same seven examples from the repository root with Odin on PATH.
+
+```sh
+python3 packages/platform/macos/build.py run apps/storybook/workspace -out:build/workspace
+python3 packages/platform/web/build.py apps/storybook/workspace build/stories
+python3 -m http.server 8080 --bind 127.0.0.1 --directory build/stories
+```
+
+Open http://127.0.0.1:8080 in a browser. Each window owns its presentation state. Keep handles alive across frames, including the frame that removes a row. Use stable, nonzero keys. Keep mutable controls outside immutable retained subtrees. Read revisions from the next view or attach an `on_change` callback. Callbacks run after measurement and should enqueue work without starting another layout.
+
+### Workspace feed and scroll anchors
+
+Attach a persistent `app.Scroll_Handle` to `scroll_view.scroll_handle`. Its `metrics` report vertical offset, inner viewport height and remaining distance in logical points. Set `preserve_anchor=true` for a column of keyed rows. The first visible keyed descendant keeps its position through prepend and reflow. If it disappears the offset is clamped. Use unique keys for anchor rows and leave their wrapper unkeyed. The handle targets mounted items.
+
+Enable `stick_to_end` to start at the bottom and follow appends until the reader scrolls up. Keep the unconditional `follow_end` off in this mode. Use `app.jump_scroll(&feed, .Start)`, `.End` or `app.jump_scroll(&feed, .Item, key)` before the next frame. The Feed story supports manual appends, a timed stream, prepend and resume.
+
+### Workspace focus
+
+Attach `root.focus_handle = &focus` and call `app.request_focus(&focus, key)` in the action that opens a dialog or reveals an editor. The next layout resolves Pending to Focused or Unavailable. Only enabled, visible controls in the current scope qualify. Use a unique key within that scope. Read `focus.key` or observe `focus.on_change`. Key zero indicates no keyed focus. Each dialog restores its trigger on dismissal and falls back to the first available control when the trigger disappears.
+
+### Workspace surfaces and panels
+
+Set `tokens.panel` for cards or call `app.panel(child, theme.Panel_Style{fill=p.surface, radius=16, clip=true})` on a container. A local style replaces the theme style. Set `border` and `border_width` together, or `shadow` and `elevation` together. Zero widths and elevation remove decoration. Existing unstyled cards retain their defaults. The shadow takes no layout or hit-test space. Native canvas approximates blur with four translucent rounded fills. DOM uses CSS blur. A canvas layer cannot draw outside its backing store. Rounded clipping on portable canvases uses device-pixel bands near corners, so custom paint callbacks should be side-effect free.
+
+### Workspace rows
+
+Bind `row.row_interaction` to an `app.Row_Interaction` per stable row key. Combine `hovered`, `focus_within` and application menu state to decide whether to reveal actions. Make the main button keyboard reachable and let a click or tap pin the actions. The Rows example also clears stale hover when recycling or scrolling a row away.
+
+### Workspace motion
+
+Keep one `app.Transition` for each property. Call `app.retarget(&width, ctx.clock, target, 240)` during layout and return `width.running` from the application animation callback. The first target initializes immediately. Later changes sample the old curve at the current time before reversing. A repeated target leaves timing alone. Reduced motion and zero duration settle immediately.
+
+### Workspace commands
+
+Pass a separate `app.Selection` to each `app.suggestions` or `app.command_palette`. Filter the choices before building the view. Disabled choices and zero keys are skipped. Up and Down wrap, Enter activates one choice, and Escape sends the dismiss message. Preserve the same field slot when hiding the inline list so the draft and focus survive. During IME composition the editor owns the keys.
+
+### Workspace split panes
+
+Pass `options=app.Split_Options{min_left=200, min_right=160, max_right=440, mode=mode}` to `app.split_pane`. Zero maxima are unbounded. The divider takes up to nine points. If minimums exceed the remaining space, both shrink proportionally. If both maxima fit with space left over, the unused strip stays at the end. Use Collapse_Left, Collapse_Right, Maximize_Left or Maximize_Right to hide one side. Keep the last ratio in the model and return to Normal to restore it at the current width. Only user resizing emits a new ratio.

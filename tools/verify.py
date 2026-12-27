@@ -45,12 +45,18 @@ requests = [
 ]
 for component in ("button", "icons", "typography", "textarea"):
     requests.append({"method": "tools/call", "params": {"name": "get_example", "arguments": {"component": component}}})
+stories = ("feed", "focus", "surfaces", "rows", "motion", "commands", "split")
+for story in stories:
+    requests.append({"method": "tools/call", "params": {"name": "get_workspace_story", "arguments": {"story": story}}})
 lines = "".join(json.dumps(dict(obj, id=i, jsonrpc="2.0")) + "\n" for i, obj in enumerate(requests))
 answers = [json.loads(line)["result"] for line in execute("mcp", input=lines, text=True).splitlines()]
 assert answers[0]["serverInfo"]["version"] == json.loads(Path("apps/web/package.json").read_text())["version"]
 for answer, token in zip(answers[3:], ("icon_only", "Icon_Asset", "styles", "min_rows")):
     example = json.loads(answer["content"][0]["text"])
     assert token in example["code"] and example["guidance"]
+for answer, story in zip(answers[-len(stories):], stories):
+    example = json.loads(answer["content"][0]["text"])
+    assert example["story"] == story and "return " in example["code"] and example["guidance"]
 assert answers[1]["tools"][0]["name"] == "preview"
 report = json.loads(answers[2]["content"][0]["text"])
 assert "Reset workspace" not in labels(report)

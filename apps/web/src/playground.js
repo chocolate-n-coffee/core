@@ -117,7 +117,7 @@ async function legacy(root, samples) {
   const module=await modulePromise;
   const instance=await WebAssembly.instantiate(module,{
     cnc:bridge,
-    odin_env:{ sin:Math.sin, cos:Math.cos, tick_now:()=>performance.now(),
+    odin_env:{ sin:Math.sin, cos:Math.cos,exp:Math.exp, tick_now:()=>performance.now(),
       rand_bytes:(p,n)=>crypto.getRandomValues(bytes(p,n)),
       write:(fd,p,n)=>{ console[fd===2?'error':'log'](read(p,n)); return n; } }
   });

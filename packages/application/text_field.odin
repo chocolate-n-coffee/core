@@ -131,6 +131,8 @@ native_session :: proc(session: ^Session($M), event: core.Native_Event) -> bool 
 			session.drag_slider = 0
 		}
 	case .Key_Down:
+		if event.repeat && event.key==.Enter && node!=nil && node.widget.suggestions!=nil { return true }
+		if suggestion_key(session,node,event.key) { return true }
 		if _, popup := frame.popup_dismiss.?; popup && event.key == .Down && node != nil && node.edit != nil {
 			options := frame.controls[frame.popup_first_control:]
 			if next := core.next_focus(options, 0, false); next != 0 {
@@ -148,7 +150,7 @@ native_session :: proc(session: ^Session($M), event: core.Native_Event) -> bool 
 			case .End: value = 1
 			case: return false
 			}
-			return state.send(ref, node.widget.on_value(clamp(value, 0, 1)))
+			return state.send(ref, node.widget.on_value(resize_value(node,value)))
 		}
 	}
 	if node == nil || node.edit == nil || node.widget.disabled { return false }
@@ -207,7 +209,7 @@ slider_at :: proc(ref: state.Ref($M), node: ^View_Node(M), position: f32) -> boo
 		r, inset = node.parent.layout.bounds, r.w / 2
 	}
 	value := clamp((position - r.x - inset) / max(1, r.w - inset * 2), 0, 1)
-	return state.send(ref, node.widget.on_value(value))
+	return state.send(ref, node.widget.on_value(resize_value(node,value)))
 }
 
 @(private)

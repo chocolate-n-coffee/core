@@ -148,3 +148,21 @@ code_block :: application.code_block
 rich_text :: application.rich_text
 rich_text_editor :: application.rich_text_editor
 on_surface :: application.on_surface
+
+Transition :: application.Transition
+retarget :: application.retarget
+Scroll_Metrics :: application.Scroll_Metrics
+Scroll_Handle :: application.Scroll_Handle
+Scroll_Jump :: application.Scroll_Jump
+jump_scroll :: application.jump_scroll
+Focus_Handle :: application.Focus_Handle
+Focus_Result :: application.Focus_Result
+request_focus :: application.request_focus
+Row_Interaction :: application.Row_Interaction
+Split_Options :: application.Split_Options
+Split_Mode :: application.Split_Mode
+split_sizes :: application.split_sizes
+Selection :: application.Selection
+select_choice :: application.select_choice
+suggestions :: application.suggestions
+panel :: application.panel

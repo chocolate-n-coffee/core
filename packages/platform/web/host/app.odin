@@ -66,7 +66,7 @@ run :: proc(spec: Application($S,$M,$C)) -> bool {
 		host.session.clock.reduced_motion = reduced_motion()
 		tokens := theme.DARK if dark else theme.LIGHT
 		app.draw_session(&host.session,host.actor.snapshot,host.spec.view,tokens,{0,0,w,h}, browser.presenter(M))
-		return host.spec.animate != nil && host.spec.animate(host.actor.snapshot,host.session.clock)
+		return host.session.frame.refresh || (!host.session.clock.reduced_motion && host.spec.animate != nil && host.spec.animate(host.actor.snapshot,host.session.clock))
 	}
 	activate = proc(id: core.ID,n: int,value: f32) -> bool {
 		host := cast(^Host(S,M,C))owner

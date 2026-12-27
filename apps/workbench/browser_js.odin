@@ -60,7 +60,7 @@ draw :: proc "c" (w,h,scale: f32,ms: u32) -> bool {
 	s := actor.snapshot
 	app.draw_session(&session,s,browser_view,theme.DARK if s.gallery.dark else theme.LIGHT,{0,0,w,h},
 		browser.presenter(Message) if hybrid else nil)
-	return samples[s.gallery.index].name=="Spinner"
+	return session.frame.refresh || (ms!=0 && samples[s.gallery.index].name=="Spinner")
 }
 
 @(export)

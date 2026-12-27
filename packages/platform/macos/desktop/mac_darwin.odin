@@ -46,6 +46,8 @@ publish_accessibility :: proc(host: ^ui.Surface, nodes: []app.Semantic_Node) {
 		title := NS.String.stringWithUTF8String(buffer)
 		element := NS.AccessibilityElement.accessibilityElementWithRole(role, rect, title, view)
 		(cast(^NS.Accessibility)element)->setAccessibilityEnabled(node.enabled)
+		if node.kind==.Menu_Item { (cast(^NS.Accessibility)element)->setAccessibilitySelected(node.selected) }
+		(cast(^NS.Accessibility)element)->setAccessibilityFocused(node.focused)
 		children->addObject(element)
 	}
 	(cast(^NS.Accessibility)view)->setAccessibilityChildren(cast(^NS.Array)children)

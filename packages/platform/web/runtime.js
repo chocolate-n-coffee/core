@@ -15,13 +15,13 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
   let api, current, pending=0, disposed=false, graphics, requested=false, order, scale;
   root.classList.add('cnc-surface');
   const abort=new AbortController();
-  let modal,previousModal,restore,popup,drag,scrollTouch,trigger,painting=false;
+  let focused,modal,previousModal,popup,drag,scrollTouch,painting=false;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const scheme=matchMedia('(prefers-color-scheme: dark)');
   const listeners={signal:abort.signal};
   const groupPrefix='cnc-'+Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-');
   let contiguous=null;
-  const tabGroups=new Map();
+  const tabGroups=new Map(), masks=new Map();
   function send(kind,e,key=0,dy=0) {
     if (painting || !api) return false;
     const r=root.getBoundingClientRect();
@@ -44,7 +44,7 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
   }
   function create(tag,id,kind) {
     const el=document.createElement(tag);
-    if (tag==='button') el.onclick=()=>{trigger=el;action(id);};
+    if (tag==='button') el.onclick=()=>action(id);
     if (tag==='label') {
       const check=document.createElement('input');
       check.type=kind==='Radio'?'radio':'checkbox';
@@ -148,7 +148,7 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
     return Math.max(1,Math.round((probe.scrollHeight-10)/line));
   }
   function node(id,parent,index,hint,x,y,w,h,cx,cy,cw,ch,size,value,p,n,pp,pn,flags,
-                step,limit,fill,ink,border,radius,help,hn,face,line) {
+                step,limit,fill,ink,border,radius,help,hn,face,line,menu,active,shadow,elevation,borderWidth) {
     const kind=kinds[index], label=read(p,n), enabled=!!(flags&1), selected=!!(flags&2);
     if (!kind) throw Error('Unsupported CNC widget kind '+index);
     if (hint===1 && flags&8) throw Error('Custom painting requires a Canvas surface');
@@ -159,6 +159,16 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
     const canvas=!!(decorated || flags&65536 || hint===2 || (hint===0 && (inherited || flags&8)));
     if (!canvas || kind==='Text_Field') contiguous=null;
     const bounds=[x,y,w,h,cx,cy,cw,ch];
+    const mask=flags&32?null:masks.get(parent);
+    if (flags&524288) masks.set(id,{x,y,w,h,radius});
+    else if (mask) masks.set(id,mask);
+    function maskChild(element) {
+      element.style.clip='';
+      if (!mask) return;
+      const edges=[mask.y-y,x+w-mask.x-mask.w,y+h-mask.y-mask.h,mask.x-x];
+      element.style.clipPath='inset('+edges.map(px).join(' ')+' round '+px(mask.radius)+')';
+      element.style.clip='rect('+[cy-y,cx+cw-x,cy+ch-y,cx-x].map(px).join(',')+')';
+    }
     const tag=kind==='Text_Field' && flags&4?'textarea':tags[kind]||'div';
     const interactive=['button','input','textarea','label'].includes(tag)||kind==='Divider';
     let el;
@@ -166,6 +176,7 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
       if (inherited && contiguous===inherited) current=inherited;
       else {
         const layer=position('canvas:'+id,'canvas',kind,...bounds);
+        maskChild(layer);
         layer.setAttribute('aria-hidden',String(decorated));
         layer.setAttribute('aria-label',label||kind);
         layer.inert ||= !!(flags&128);
@@ -176,7 +187,35 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
       if (!interactive && !(flags&32)) return true;
     }
     el=position(id,tag,kind,...bounds);
+    const panel=!!(flags&262144);
+    el.style.boxShadow=panel && elevation>0?`0 ${px(elevation/2)} ${px(elevation)} ${rgba(shadow)}`:'';
+    el.style.borderStyle=panel?'solid':'';
+    el.style.borderWidth=panel?px(Math.max(0,borderWidth)):'';
+    if (panel && elevation>0) {
+      const pad=2*elevation;
+      el.style.clipPath='inset('+[cy-y,x+w-cx-cw,y+h-cy-ch,cx-x].map(v=>px(v>0?v:-pad)).join(' ')+')';
+    }
+    maskChild(el);
+    if (flags&1048576 && w>0 && h>0 && el.contains(document.activeElement)) el.inert=false;
     el.inert ||= !!(flags&128);
+    if (flags&131072) focused=tag==='label'?el.firstChild:el;
+    if (menu) {
+      const prefix=groupPrefix+'-option-';
+      if (kind==='Text_Field') {
+        el.setAttribute('role','combobox');
+        el.setAttribute('aria-expanded','true');
+        el.setAttribute('aria-controls',prefix+menu);
+        if (active) el.setAttribute('aria-activedescendant',prefix+active);
+        else el.removeAttribute('aria-activedescendant');
+      } else {
+        el.id=prefix+id;
+        el.setAttribute('role',id===menu?'listbox':'option');
+        el.tabIndex=-1;
+        if (id!==menu) el.setAttribute('aria-selected',String(selected));
+      }
+    } else if (['combobox','option','listbox'].includes(el.getAttribute('role'))) {
+      for (const name of ['role','aria-expanded','aria-controls','aria-activedescendant','aria-selected','tabindex','id']) el.removeAttribute(name);
+    }
     el.toggleAttribute('data-proxy',!!canvas && kind!=='Text_Field');
     el.toggleAttribute('data-decorated',decorated);
     el.toggleAttribute('data-autosize',!!(flags&32768));
@@ -193,7 +232,7 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
       el.setAttribute('aria-label',label||'Dialog');
     }
     popup ||= !!(flags&256);
-    if (flags&512) el.tabIndex=0;
+    if (flags&512 && !menu) el.tabIndex=0;
     else if (flags&32) el.tabIndex=-1;
     el.toggleAttribute('data-drag',!!(flags&1024) || kind==='Divider');
     el.oncontextmenu=flags&2048?e=>{e.preventDefault();send(1,e);}:null;
@@ -216,13 +255,15 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
       if (kind==='Slider') {
         el.step=step||'any'; el.value=value; el.disabled=!enabled;
       } else {
-        el.tabIndex=enabled?0:-1;
+        el.tabIndex=enabled && !el.inert?0:-1;
+        if (el.inert || !enabled) { el.removeAttribute('role'); el.onkeydown=null; return false; }
         el.setAttribute('role','separator');
         el.setAttribute('aria-orientation','vertical');
         el.setAttribute('aria-valuenow',Math.round(value*100));
         el.onkeydown=e=>{
-          if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
-          e.preventDefault();api.action(id,-2,value+(e.key==='ArrowLeft'?-1:1)*(step||.05));schedule();
+          const next={ArrowLeft:value-(step||.05),ArrowRight:value+(step||.05),Home:0,End:1}[e.key];
+          if (next===undefined) return;
+          e.preventDefault();api.action(id,-2,next);schedule();
         };
       }
     } else if (tag==='progress') {
@@ -241,7 +282,7 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
           el.id=groupPrefix+'-'+id;
           if (!tabGroups.has(parent)) tabGroups.set(parent,[]);
           tabGroups.get(parent).push(el.id);
-        } else if (selected) el.setAttribute('aria-pressed','true');
+        } else if (selected && !menu) el.setAttribute('aria-pressed','true');
         else el.removeAttribute('aria-pressed');
       }
     }
@@ -249,9 +290,9 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
   }
   function controls() {
     return [...root.querySelectorAll('button,input,textarea,[tabindex="0"]')].filter(
-      el=>!el.disabled && !el.closest('[inert]'));
+      el=>el.tabIndex>=0 && !el.disabled && !el.closest('[inert]'));
   }
-  function focusModal(before) {
+  function focusModal() {
     if (modal) {
       const owned=[];
       for (let el=modal.nextElementSibling;el;el=el.nextElementSibling) {
@@ -260,25 +301,24 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
       }
       modal.setAttribute('aria-owns',owned.join(' '));
     }
-    if (modal && modal!==previousModal) {
-      restore=previousModal?restore:(trigger||before);
-      (controls()[0]||modal).focus({preventScroll:true});
-    } else if (!modal && previousModal && restore?.isConnected) {
-      restore.focus({preventScroll:true}); restore=null;
-    }
+    const target=focused || (modal && modal!==previousModal ? controls()[0]||modal : null);
+    if (target && target!==document.activeElement && !target.closest('[inert]')) target.focus({preventScroll:true});
     previousModal=modal;
   }
   root.addEventListener('focusin',e=>{
-    if (e.target.matches('button')) {
-      const b=e.target.getBoundingClientRect();
-      send(0,{clientX:b.left+b.width/2,clientY:b.top+b.height/2});
-    }
+    const el=e.target.closest('[data-node]');
+    if (el && !painting && !el.dataset.node.startsWith('canvas:') && api.action(BigInt(el.dataset.node),-3,0)) schedule();
   },listeners);
   root.addEventListener('focusout',e=>{
-    if (e.target.matches('button')) send(4,e);
+    if (api && !painting && !modal && !root.contains(e.relatedTarget) && api.action(0n,-3,0)) schedule();
   },listeners);
   root.addEventListener('keydown',e=>{
-    if (e.isComposing) return;
+    if (e.isComposing || e.target.composing || e.keyCode===229) return;
+    if (e.target.getAttribute('role')==='combobox') {
+      const key={ArrowUp:14,ArrowDown:15,Enter:2,Escape:4}[e.key];
+      if (key===2 && e.repeat) { e.preventDefault(); return; }
+      if (key && send(6,e,key)) { e.preventDefault(); return; }
+    }
     if (e.key==='Escape' && (modal||popup)) {
       if (send(6,e,4)) e.preventDefault();
     } else if (e.key==='Tab' && modal) {
@@ -287,7 +327,8 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
       e.preventDefault();
       items[(i+(e.shiftKey?-1:1)+items.length)%items.length]?.focus();
     } else if (e.target.dataset.group && ['ArrowLeft','ArrowRight'].includes(e.key)) {
-      const group=controls().filter(el=>el.dataset.group===e.target.dataset.group);
+      const group=[...root.querySelectorAll('button[data-group]')].filter(el=>
+        el.dataset.group===e.target.dataset.group && !el.disabled && !el.inert);
       const next=group[(group.indexOf(e.target)+(e.key==='ArrowLeft'?-1:1)+group.length)%group.length];
       e.preventDefault();next?.focus();next?.click();
     } else if (e.target.hasAttribute('data-scroll')) {
@@ -333,9 +374,9 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
   root.addEventListener('pointercancel',e=>{drag=null;scrollTouch=null;send(11,e);},listeners);
   root.addEventListener('pointerleave',e=>send(4,e),listeners);
   function paint(ms) {
-    pending=0; order=0; modal=null; popup=false;
-    const start=performance.now(),before=document.activeElement;
-    layers.clear(); seen.clear(); tabGroups.clear(); contiguous=null;
+    pending=0; order=0; focused=null; modal=null; popup=false;
+    const start=performance.now();
+    masks.clear(); layers.clear(); seen.clear(); tabGroups.clear(); contiguous=null;
     scale=Math.min(devicePixelRatio||1,3);
     let animate;
     try {
@@ -355,17 +396,17 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
       group.setAttribute('role','tablist');
       group.setAttribute('aria-owns',tabs.join(' '));
     }
-    focusModal(before);
-    trigger=null;
+    focusModal();
     frame(performance.now()-start);
-    if (animate && !motion.matches) schedule();
+    // Hosts suppress animation under reduced motion but may request a layout refresh.
+    if (animate) schedule();
   }
   const response=await fetch(wasm);
   if (!response.ok) throw Error('Cannot load '+wasm);
   const {instance}=await WebAssembly.instantiate(await response.arrayBuffer(),{
     cnc:{configure,node,textarea_rows,effect,system_dark:()=>scheme.matches,reduced_motion:()=>motion.matches,box:(...a)=>current.box(...a),clip:(...a)=>current.clip(...a),
       label:(...a)=>(a[9]?current:measure).label(...a),edit(){},caret(){}},
-    odin_env:{tick_now:()=>performance.now(),sin:Math.sin,cos:Math.cos,
+    odin_env:{tick_now:()=>performance.now(),sin:Math.sin,cos:Math.cos,exp:Math.exp,
       rand_bytes:(p,n)=>crypto.getRandomValues(bytes(p,n)),
       write:(fd,p,n)=>{console[fd===2?'error':'log'](read(p,n));return n;}}
   });

@@ -32,6 +32,12 @@ Widget :: struct($M: typeid) {
 	text_role: Maybe(theme.Text_Role),
 	min_rows, max_rows: int,
 	icons: Control_Icons,
+	scroll_handle: ^Scroll_Handle,
+	focus_handle: ^Focus_Handle,
+	row_interaction: ^Row_Interaction,
+	has_focus, move_focus: bool,
+	suggestions: ^Suggestion_List(M),
+	split: Maybe(Split_Options),
 	wrap, selected, disabled, close_drawer, multiline: bool,
 	variant: theme.Variant,
 	foreground, background: Maybe(theme.Color),
@@ -61,6 +67,7 @@ Widget :: struct($M: typeid) {
 	retention: ^Subtree_Cache,
 	surface_hint: Surface_Hint,
 	glass_radius: Maybe(f32),
+	panel: Maybe(theme.Panel_Style),
 }
 
 @(private)
@@ -176,4 +183,10 @@ styled :: proc(widget: Widget($M), role: theme.Text_Role) -> Widget(M) {
 	result := widget
 	result.text_role = role
 	return result
+}
+
+panel :: proc(child: Widget($M), style: theme.Panel_Style) -> Widget(M) {
+	node := child
+	node.panel = style
+	return node
 }

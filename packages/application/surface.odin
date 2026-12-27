@@ -42,9 +42,16 @@ present_nodes :: proc(session: ^Session($M), present: proc(Surface_Node(M)) -> b
 		case .Text_Field: look.fill, look.border, look.radius = t.colors.surface, t.colors.border, t.radius.md
 		}
 		look.fill = item.background.? or_else look.fill
+		if style,ok:=item.panel.?; ok {
+			look.fill,look.border,look.radius=style.fill,style.border,style.radius
+		}
 		look.ink = item.foreground.? or_else look.ink
 		if present({node.id, parent, item, node.layout.bounds, node.layout.clip, enabled,
 			node == frame.modal_node, frame.modal_shade, blocked, frame.popup_dismiss != nil, look}) {
+			if ancestor:=rounded_ancestor(node); ancestor!=nil {
+				paint_clipped(node,input,node.layout.clip,ancestor)
+				continue
+			}
 			frame.canvas->set_clip(node.layout.clip)
 			paint_node(node, input)
 			if node.layout.scroll_limit > 0 { paint_scrollbar(node) }
@@ -72,5 +79,5 @@ replace_text :: proc(session: ^Session($M), id: core.ID, value: string) -> bool 
 set_control_value :: proc(session: ^Session($M), id: core.ID, value: f32) -> bool {
 	node := active_control(session,id)
 	if node == nil || node.widget.on_value == nil || value != value { return false }
-	return state.send(session.ref, node.widget.on_value(clamp(value,0,1)))
+	return state.send(session.ref, node.widget.on_value(resize_value(node,value)))
 }

@@ -1,4 +1,4 @@
-# Desktop APIs in CNC 0.0.35
+# Desktop APIs in CNC 0.0.36
 ## Unified macOS title bar
 
 Set `unified_titlebar = header` in `app.Application` to put CNC controls next
@@ -188,6 +188,7 @@ the app. Use a CLI built from the same source revision as the project.
 | Tool | Example arguments | Result |
 | --- | --- | --- |
 | `list_components` | `{"query":"sidebar"}` | Matching names, slugs, APIs and hints. Omit query for all entries. |
+| `get_workspace_story` | `{"story":"feed"}` | Source and usage for feed, focus, surfaces, rows, motion, commands or split |
 | `get_component_api` | `{"component":"button"}` | Odin signature and source file |
 | `get_example` | `{"component":"button"}` | Workbench snippet that can reference local state and handlers |
 | `search_docs` | `{"query":"focus"}` | Up to ten matches from DESKTOP.md, COMPONENTS.md and gallery APIs |
