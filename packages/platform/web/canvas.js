@@ -1,4 +1,6 @@
 export const rgba = v => `rgba(${v&255},${v>>>8&255},${v>>>16&255},${(v>>>24)/255})`;
+export const fontFamily = face => face===2 || face===4 ? 'monospace' : '"CNC Atkinson", sans-serif';
+export const fontWeight = face => face===3 || face===4 ? '700' : '400';
 export function renderer(ctx, read) {
   return {
     box(x,y,w,h,r,stroke,color) {
@@ -22,9 +24,9 @@ export function renderer(ctx, read) {
       ctx.rect(x,y,w,h);
       ctx.clip();
     },
-    label(ptr,n,x,y,size,width,height,color,wrap,paint) {
+    label(ptr,n,x,y,size,width,height,color,wrap,paint,face) {
       const text=read(ptr,n);
-      ctx.font=`${size}px "CNC Atkinson", sans-serif`;
+      ctx.font=`${fontWeight(face)} ${size}px ${fontFamily(face)}`;
       const measure=s=>ctx.measureText(s).width;
       if (!wrap && !paint) return measure(text.split('\n',1)[0]);
       const lines=[];

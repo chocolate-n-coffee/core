@@ -6,5 +6,5 @@ export function renderer(
   box(x: number,y: number,w: number,h: number,r: number,stroke: number,color: number): void;
   clip(x: number,y: number,w: number,h: number): void;
   label(pointer: number,length: number,x: number,y: number,size: number,width: number,
-        height: number,color: number,wrap: boolean,paint: boolean): number;
+        height: number,color: number,wrap: boolean,paint: boolean,face?: number): number;
 };

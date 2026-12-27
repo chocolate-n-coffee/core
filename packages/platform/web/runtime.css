@@ -17,3 +17,5 @@
 .cnc-surface>[data-proxy]:focus-within{opacity:1;pointer-events:auto}
 .cnc-surface>[data-shade]{box-shadow:0 0 0 200vmax #10131d66;clip-path:none!important}
 .cnc-surface>[data-scroll]{pointer-events:auto;touch-action:pan-x}
+.cnc-surface>textarea[data-autosize]{padding:5px 8px;overflow:auto;scrollbar-width:none}
+.cnc-surface>button[data-decorated],.cnc-surface>button[data-decorated]:focus-within{opacity:1;pointer-events:auto;background:transparent!important;border-color:transparent!important}

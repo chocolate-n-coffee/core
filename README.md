@@ -1,4 +1,4 @@
-# CNC 0.0.33 · macOS preview
+# CNC 0.0.35 · macOS preview
 
 CNC is an Odin toolkit for desktop apps. Compose widgets in one
 `cnc_app` view and send typed messages to an actor. Layout, focus,
@@ -6,6 +6,17 @@ text editing behavior, themes, and actor transitions can be tested
 without opening an OS window.
 
 [Desktop APIs and live tooling](docs/DESKTOP.md) · [Native benchmarks](benchmarks/hello/V017.md)
+
+## Compact controls
+
+Try **Button**, **Icons**, **Typography** and **Textarea** in Workbench or the
+browser gallery. The [component guide](docs/COMPONENTS.md#compact-controls)
+covers icon slots, label colors, font roles and a composer that grows from
+one to seven rows. Rebuild the CLI and web assets together after upgrading.
+
+Run `build/cnc mcp` over stdio and call `get_example` with
+`{"component":"textarea"}` for the matching Odin snippet and sizing guidance.
+See [assistant tools](docs/DESKTOP.md#assistant-tools) for setup and preview commands.
 
 ## Install
 

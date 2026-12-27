@@ -32,7 +32,13 @@ switch_control :: proc(ctx: ^Build_Context($M), label: string, checked: bool, on
 	return node
 }
 
-Choice :: struct($M: typeid) { label: string, message: M, key: core.ID, selected, disabled: bool }
+Choice :: struct($M: typeid) {
+	label: string,
+	message: M,
+	key: core.ID,
+	selected, disabled: bool,
+	icons: Control_Icons,
+}
 
 radio_group :: proc(ctx: ^Build_Context($M), options: []Choice(M), group: core.ID) -> Widget(M) {
 	items := make([]Widget(M), len(options), ctx.allocator)
@@ -71,6 +77,9 @@ text_field :: proc(ctx: ^Build_Context($M), value: string, on_change: proc(strin
 }
 
 textarea :: proc(ctx: ^Build_Context($M), value: string, on_change: proc(string) -> M,
-	placeholder := "", key: core.ID = 0, disabled := false, loc := #caller_location) -> Widget(M) {
-	return text_field(ctx, value, on_change, placeholder, key, disabled, multiline = true, loc = loc)
+	placeholder := "", key: core.ID = 0, disabled := false, loc := #caller_location,
+	min_rows := 0, max_rows := 7) -> Widget(M) {
+	field := text_field(ctx, value, on_change, placeholder, key, disabled, multiline = true, loc = loc)
+	field.min_rows, field.max_rows = min_rows, max_rows
+	return field
 }

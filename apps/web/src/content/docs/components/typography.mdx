@@ -5,6 +5,8 @@ description: "Compare the theme type scale."
 
 import Example from '../../../components/Example.astro';
 
+Set `tokens.styles[.Message] = {size=13, weight=400, line_height=20, face=.UI}` and apply `app.styled(widget, .Message)` inside that theme. Text, buttons, menu items and fields share the same roles. Other slots are Navigation, Metadata, Heading and Code. Use `.Mono` for code. The line box is at least the natural font height. Zero size inherits the existing widget or theme size. Weights below 600 resolve to regular and higher values to bold. macOS uses the system bold and monospace faces. Web uses CSS font matching, including synthesized bold. SDL falls back to the bundled regular face for unavailable variants.
+
 ## Workbench preview
 
 <Example slug="typography" part="preview" />

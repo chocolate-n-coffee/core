@@ -20,7 +20,7 @@ foreign {
 	cnc_png :: proc(c: rawptr, path: cstring) -> bool ---
 	cnc_clip :: proc(c: rawptr,x,y,w,h: f32) ---
 	cnc_rect :: proc(c: rawptr,x,y,w,h,radius,stroke: f32,color: u32) ---
-	cnc_text :: proc(c: rawptr,p: rawptr,n: int,secondary: bool,size,x,y,width,height,spacing: f32,
+	cnc_text :: proc(c: rawptr,p: rawptr,n: int,face: i32,size,x,y,width,height,spacing: f32,
 		color: u32,wrap,paint: bool,w,h: ^f32) ---
 	cnc_begin_glass :: proc(c: rawptr,x,y,w,h,radius: f32,color: u32) -> bool ---
 	cnc_end_glass :: proc(c: rawptr) ---
@@ -74,7 +74,7 @@ clear_clip :: proc(c: ^Canvas) { cnc_clip(c.handle,0,0,-1,-1) }
 @(private)
 layout_text :: proc(c: ^Canvas,s: string,r: Rect,size: f32,face: Typeface,wrap,paint: bool,
 	color := Color{}, spacing := f32(0)) -> (result: core.Size) {
-	cnc_text(c.handle,raw_data(s),len(s),face==.Secondary,size,r.x,r.y,r.w,r.h,spacing,
+	cnc_text(c.handle,raw_data(s),len(s),i32(face),size,r.x,r.y,r.w,r.h,spacing,
 		transmute(u32)color,wrap,paint,&result.w,&result.h)
 	return
 }

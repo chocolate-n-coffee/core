@@ -111,3 +111,105 @@ test_canvas :: proc() -> Canvas {
 		line_height = proc(_: ^Canvas, size: f32, _: core.Typeface) -> f32 { return size },
 	}
 }
+
+@(test)
+control_ink_matches_presenter :: proc(t: ^testing.T) {
+	c := test_canvas()
+	c.fill = proc(_: ^Canvas, _: core.Rect, _: theme.Color) {}
+	c.fill_rounded = proc(_: ^Canvas, _: core.Rect, _: f32, _: theme.Color) {}
+	c.stroke_rect = c.fill_rounded
+	c.text = proc(c: ^Canvas, _: string, _,_,_: f32, color: theme.Color, _: f32, _: core.Typeface) {
+		(cast(^theme.Color)c.user)^ = color
+	}
+	tokens := theme.LIGHT
+	ink: theme.Color
+	c.user = &ink
+	presented: theme.Color
+	context.user_ptr = &presented
+	session: Session(int)
+	defer delete(session.frame.nodes)
+	node := View_Node(int){colors=&tokens,canvas=&c,interactive=true,id=22}
+	node.layout.bounds = {0,0,110,30}
+	append(&session.frame.nodes,&node)
+	for kind in ([]Kind{.Button,.Menu_Item,.Tab}) {
+		for disabled in ([]bool{false,true}) {
+			node.widget = {kind=kind,label="Test",variant=.Ghost,selected=true,disabled=disabled,
+				foreground=theme.Color{20,70,80,190}}
+			for custom in ([]bool{true,false}) {
+				if !custom { node.widget.foreground = nil }
+				paint_node(&node,{})
+				present_nodes(&session,proc(info: Surface_Node(int)) -> bool {
+					(cast(^theme.Color)context.user_ptr)^ = info.look.ink
+					return false
+				})
+				expected := theme.Color{20,70,80,190} if custom else (tokens.colors.muted if disabled else tokens.colors.ink)
+				testing.expect_value(t,ink,expected)
+				testing.expect_value(t,presented,ink)
+			}
+		}
+	}
+}
+
+@(test)
+composer_reflows_without_resetting_selection :: proc(t: ^testing.T) {
+	session: Session(int)
+	init_session(&session,{}, {},test_canvas(),{})
+	defer destroy_session(&session)
+	view :: proc(value:string, ctx:^Build_Context(int)) -> Widget(int) {
+		field := styled(textarea(ctx,value,proc(_:string)->int{return 0},key=42,min_rows=1,max_rows=7),.Message)
+		stack := column(ctx,{field})
+		stack.box.justify = .End
+		return stack
+	}
+	tokens := theme.LIGHT
+	tokens.styles[.Message] = {size=12,line_height=18,face=.Mono}
+	present :: proc(_: Surface_Node(int)) -> bool { return false }
+	for value in ([]string{"a","中🙂\n\n\n\n\n\n","a\nb\nc\nd\ne\nf\ng\nh\n","x"}) {
+		draw_session(&session,value,view,tokens,{0,0,150,200},present)
+		n := session.frame.nodes[1]
+		r := n.layout.bounds
+		testing.expect_value(t,r.y+r.h,f32(200))
+		testing.expect_value(t,r.h,f32(30 if len(value)==1 else 138))
+		core.text_edit_set_selection(&n.edit.edit,len(value),len(value))
+		caret := field_caret(n)
+		testing.expect(t,caret.y+caret.h<=r.y+r.h)
+	}
+	long :: "abcdefghijklmnopqrstuvwxy"
+	draw_session(&session,long,view,tokens,{0,0,180,200},present)
+	field := session.frame.nodes[1].edit
+	core.text_edit_set_selection(&field.edit,3,8)
+	_ = core.text_edit_set_composition(&field.edit,"漢",0,1)
+	draw_session(&session,long,view,tokens,{0,0,78,200},present)
+	testing.expect_value(t,len(field.lines),3)
+	testing.expect_value(t,field.edit.cursor,8)
+	testing.expect_value(t,field.edit.anchor,3)
+	testing.expect_value(t,core.text_edit_composition(&field.edit).text,"漢")
+	tokens.styles[.Message].size = 20
+	draw_session(&session,long,view,tokens,{0,0,78,200},present)
+	testing.expect_value(t,len(field.lines),5)
+}
+
+@(test)
+asset_scale_tint_and_fractional_bounds :: proc(t:^testing.T) {
+	tokens := theme.LIGHT
+	pixels := [1]theme.Color{{20,30,40,128}}
+	retina := [4]theme.Color{{90,30,40,128},{90,30,40,128},{90,30,40,128},{90,30,40,128}}
+	asset := Icon_Asset{1,pixels[:],retina[:],false}
+	Record :: struct { bounds:core.Rect, color:theme.Color }
+	record: Record
+	c := Canvas{user=&record,fill=proc(c:^Canvas,r:core.Rect,color:theme.Color) {
+		(cast(^Record)c.user)^ = {r,color}
+	}}
+	for scale in ([]f32{1,2}) {
+		c.scale = scale
+		asset.mask = false
+		paint_glyph(&c,{0.5,0.5,14,14},&tokens,&asset,tokens.colors.ink)
+		testing.expect_value(t,record.bounds.x,f32(0.5))
+		testing.expect_value(t,record.bounds.w,f32(14))
+		testing.expect_value(t,record.bounds.y+record.bounds.h,f32(14.5))
+		testing.expect_value(t,record.color,pixels[0] if scale==1 else retina[0])
+		asset.mask = true
+		paint_glyph(&c,{0.5,0.5,20,20},&tokens,&asset,{9,8,7,128})
+		testing.expect_value(t,record.color,theme.Color{9,8,7,64})
+	}
+}

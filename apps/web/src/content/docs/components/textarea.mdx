@@ -1,9 +1,11 @@
 ---
 title: "Textarea"
-description: "Edit multiple lines of text."
+description: "Grow from one to seven rows, then scroll."
 ---
 
 import Example from '../../../components/Example.astro';
+
+Use `app.textarea(ctx, value, change, "Notes", key=42, min_rows=1, max_rows=7)` in a column with `box.justify = .End` and available vertical space. Keep the key stable. Editor metrics, available width, soft breaks and trailing newlines determine height. Beyond the limit the caret scrolls inside the field. A maximum below the minimum becomes the minimum. Omit `min_rows` for the original three-row layout, or set a fixed box height to bypass intrinsic sizing.
 
 ## Workbench preview
 

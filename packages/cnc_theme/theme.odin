@@ -22,7 +22,15 @@ Component_Metrics :: struct {
 }
 DEFAULT_COMPONENTS :: Component_Metrics{20, 36, 220, 300, 420, 120}
 
+Text_Style :: struct {
+	size, line_height: f32,
+	weight: int,
+	face: core.Typeface,
+}
+Text_Role :: enum { Navigation, Metadata, Message, Heading, Code }
+
 Theme :: struct {
+	styles: [Text_Role]Text_Style,
 	components: Component_Metrics,
 	colors: Palette,
 	space: Spacing,

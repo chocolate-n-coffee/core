@@ -5,6 +5,8 @@ description: "Vector symbols use the Canvas API and inherit theme colours."
 
 import Example from '../../../components/Example.astro';
 
+Use `app.Icon_Asset` with a positive integer `side`, a row-major square slice of straight RGBA8 `theme.Color` pixels and an optional `retina` slice at twice the side length. Keep the buffers alive through painting. Pass a pointer to `app.asset_icon(ctx, &mark, 20)` or assign it to either icon slot. The renderer uses the larger source above 1×, falling back to the base source when omitted. Logical size stays fixed. With `mask=true`, source alpha multiplies the tint alpha. Otherwise original color and transparency survive disabled states. The canvas backend maps fractional coordinates to device pixels once. Do not round origins or multiply dimensions by display scale.
+
 ## Workbench preview
 
 <Example slug="icons" part="preview" />

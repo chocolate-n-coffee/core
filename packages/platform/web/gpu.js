@@ -104,13 +104,13 @@ function batch(device,pipeline,saved,left,top,scale,read) {
       data.push(X(x),Y(y),w*scale,h*scale,...clip,(c&255)/255,(c>>>8&255)/255,
         (c>>>16&255)/255,(c>>>24)/255,r*scale,stroke*scale,0,0,width,height,0,0);
     },
-    label(p,n,x,y,size,w,h,color,wrap) {
+    label(p,n,x,y,size,w,h,color,wrap,paint,face) {
       const sx=Math.floor(Math.max(0,clip[0],X(x))), sy=Math.floor(Math.max(0,clip[1],Y(y)));
       const sw=Math.ceil(Math.min(width,clip[2],X(x+w)))-sx;
       const sh=Math.ceil(Math.min(height,clip[3],Y(y+h)))-sy;
       if (sw<=0||sh<=0) return 0;
       data.push(sx,sy,sw,sh,...clip,0,0,0,0,0,0,1,rows,width,height,0,0);
-      labels.push({text:read(p,n),dx:X(x)-sx,dy:Y(y)-sy+rows,rows,sw,sh,size,w,h,color,wrap});
+      labels.push({text:read(p,n),dx:X(x)-sx,dy:Y(y)-sy+rows,rows,sw,sh,size,w,h,color,wrap,face});
       rows+=sh;
       columns=Math.max(columns,sw);
       return sh/scale;
@@ -133,7 +133,7 @@ function batch(device,pipeline,saved,left,top,scale,read) {
         for (const line of labels) {
           c.save(); c.beginPath(); c.rect(0,line.rows,line.sw,line.sh); c.clip();
           c.setTransform(scale,0,0,scale,line.dx,line.dy);
-          renderer(c,()=>line.text).label(0,0,0,0,line.size,line.w,line.h,line.color,line.wrap,true);
+          renderer(c,()=>line.text).label(0,0,0,0,line.size,line.w,line.h,line.color,line.wrap,true,line.face);
           c.restore();
         }
         device.queue.writeTexture({texture},c.getImageData(0,0,columns,rows).data,

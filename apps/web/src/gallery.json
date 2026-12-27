@@ -3,10 +3,10 @@
     "name": "Button",
     "slug": "button",
     "api": "button",
-    "help": "Try the primary and outline variants, then disable the action.",
+    "help": "Switch the model picker between labeled and icon-only modes.",
     "signature": "button :: proc(ctx: ^Build_Context($M), label: string, on_press: M, key: core.ID = 0, variant: theme.Variant = .Default, selected := false, disabled := false, close_drawer := false, children: []Widget(M) = nil, loc := #caller_location) -> Widget(M)",
     "file": "packages/application/widget.odin",
-    "code": "return app.button(ctx,\"Saved\" if checked else \"Save changes\",check,\n\tvariant=.Outline if alt else .Primary)",
+    "code": "picker := app.button(ctx,\"Choose model\" if !checked else \"Model selected\",check,key=197,\n\tvariant=.Outline if alt else .Primary)\npicker.icons = {leading=app.Icon.Settings,trailing=app.Icon.Down,size=14,gap=5,\n\ticon_only=alt || ctx.viewport.w<320}\npicker.font_size = 13\nreturn app.column(ctx,{app.sized(picker,core.fixed(156),core.fixed(29)),\n\tapp.button(ctx,\"Saved\" if g.checked else \"Save changes\",check,variant=.Outline)},6)",
     "width": 810,
     "height": 144
   },
@@ -292,7 +292,7 @@
     "help": "Select an action from the menu.",
     "signature": "dropdown_menu :: proc(ctx: ^Build_Context($M), trigger: Widget(M), choices: []Choice(M), open: bool, on_dismiss: M) -> Widget(M)",
     "file": "packages/application/overlay.odin",
-    "code": "return app.dropdown_menu(ctx,trigger,choices[:],g.open,close)",
+    "code": "choices[0].icons = {leading=app.Icon.Folder,trailing=app.Icon.Next,size=14,gap=6}\nreturn app.dropdown_menu(ctx,trigger,choices[:],g.open,close)",
     "width": 810,
     "height": 144
   },
@@ -663,12 +663,12 @@
     "name": "Textarea",
     "slug": "textarea",
     "api": "textarea",
-    "help": "Edit multiple lines of text.",
-    "signature": "textarea :: proc(ctx: ^Build_Context($M), value: string, on_change: proc(string) -> M, placeholder := \"\", key: core.ID = 0, disabled := false, loc := #caller_location) -> Widget(M)",
+    "help": "Grow from one to seven rows, then scroll.",
+    "signature": "textarea :: proc(ctx: ^Build_Context($M), value: string, on_change: proc(string) -> M, placeholder := \"\", key: core.ID = 0, disabled := false, loc := #caller_location, min_rows := 0, max_rows := 7) -> Widget(M)",
     "file": "packages/application/controls.odin",
-    "code": "return app.textarea(ctx,value,change_input,\"Notes\")",
+    "code": "composer := app.textarea(ctx,value,change_input,\"Notes\",min_rows=1,max_rows=7)\nstack := app.column(ctx,{composer})\nstack.box.height = core.fixed(170)\nstack.box.justify = .End\nreturn stack",
     "width": 810,
-    "height": 144
+    "height": 198
   },
   {
     "name": "Toast",
@@ -732,7 +732,7 @@
     "help": "Compare the theme type scale.",
     "signature": "typography :: proc(ctx: ^Build_Context($M), value: string, style: Text_Style = .Body) -> Widget(M)",
     "file": "packages/application/primitives.odin",
-    "code": "return app.column(ctx,{app.typography(ctx,\"Project notes\",.Title),\n\tapp.typography(ctx,\"Introduction\",.Heading),detail,app.typography(ctx,\n\t\"Updated today\",.Caption)},6)",
+    "code": "tokens := ctx.theme\ntokens.styles[.Heading] = {size=15,weight=700,line_height=22}\ntokens.styles[.Message] = {size=13,line_height=20}\ntokens.styles[.Metadata] = {size=12,line_height=18}\ntokens.styles[.Code] = {size=13,line_height=20,face=.Mono}\nreturn app.theme_scope(app.column(ctx,{\n\tapp.styled(app.text(ctx,\"Project notes\"),.Heading),\n\tapp.styled(app.text(ctx,\"Draft ready for review\"),.Message),\n\tapp.styled(app.text(ctx,\"Today at 09:42\"),.Metadata),\n\tapp.styled(app.text(ctx,\"count := 42\"),.Code)},6),tokens)",
     "width": 810,
     "height": 190
   },
@@ -743,7 +743,7 @@
     "help": "Vector symbols use the Canvas API and inherit theme colours.",
     "signature": "icon :: proc(ctx: ^Build_Context($M), glyph: Icon, size: f32 = 0, color: Maybe(theme.Color) = nil) -> Widget(M)",
     "file": "packages/application/primitives.odin",
-    "code": "return app.row(ctx,{app.icon(ctx,.Add),app.icon(ctx,.Close),app.icon(ctx,.Search),\n\tapp.icon(ctx,.Check),app.icon(ctx,.Settings),app.icon(ctx,.Folder),app.icon(ctx,\n\t.Play)},14)",
+    "code": "a := theme.Color{238,106,51,255}\nb := theme.Color{51,143,215,190}\npixels := make([]theme.Color,4,ctx.allocator)\npixels[0],pixels[1],pixels[2] = a,b,a\nmark := new(app.Icon_Asset,ctx.allocator)\nmark^ = {side=2,pixels=pixels}\nmask := new(app.Icon_Asset,ctx.allocator)\nmask^ = {side=2,pixels=pixels,mask=true}\nsmall := app.button(ctx,\"Small mark\",check,variant=.Ghost)\nsmall.icons = {leading=mask,trailing=mark,size=14,gap=4}\nlarge := app.button(ctx,\"Large mark\",check,variant=.Ghost)\nlarge.icons = {leading=mask,trailing=mark,size=20,gap=4}\nreturn app.column(ctx,{app.sized(small,core.fixed(161),core.fixed(29)),\n\tapp.sized(large,core.fixed(163),core.fixed(30))},5.5)",
     "width": 810,
     "height": 144
   },

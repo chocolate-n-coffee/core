@@ -28,7 +28,10 @@ Widget :: struct($M: typeid) {
 	label, display: string,
 	sidebar: ^Sidebar_Spec(M),
 	face: core.Typeface,
-	font_size: f32,
+	font_size, line_height: f32,
+	text_role: Maybe(theme.Text_Role),
+	min_rows, max_rows: int,
+	icons: Control_Icons,
 	wrap, selected, disabled, close_drawer, multiline: bool,
 	variant: theme.Variant,
 	foreground, background: Maybe(theme.Color),
@@ -167,4 +170,10 @@ scaffold :: proc(ctx: ^Build_Context($M), body: Widget(M), top: Maybe(Widget(M))
 	return {kind = .Scaffold, children = children_in(ctx, {body, top.? or_else Widget(M){},
 		navigation.? or_else Widget(M){}, inspector.? or_else Widget(M){}, status.? or_else Widget(M){}}),
 		selected = presets}
+}
+
+styled :: proc(widget: Widget($M), role: theme.Text_Role) -> Widget(M) {
+	result := widget
+	result.text_role = role
+	return result
 }

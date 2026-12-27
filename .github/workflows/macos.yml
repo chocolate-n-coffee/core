@@ -48,5 +48,6 @@ jobs:
           moon run web:build
           node tools/verify_astro.cjs
           node tools/verify_web.cjs
+          node tools/verify_compact.cjs
       - name: Verify local bundle
         run: build/cnc release

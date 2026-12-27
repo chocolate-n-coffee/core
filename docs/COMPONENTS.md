@@ -237,3 +237,23 @@ panel. They do not automate the OS file and selection dialogs.
 | Code Editor | `code_editor` | Edit Odin code with a line gutter and syntax highlighting. |
 | Property Grid | `property_grid` | Edit the document title and visibility. |
 | Virtual Data Grid | `virtual_table` | Only visible rows are built. Scroll to inspect more records. |
+
+## Compact controls
+
+### Compact button and menu item
+
+Set `picker.icons = {leading=app.Icon.Settings, trailing=app.Icon.Down, size=14, gap=5}` on a button, or set the same `icons` field on a menu `Choice`. The single actionable widget owns its label, key and accessible name. Switch `picker.icons.icon_only` on to show just the leading glyph (or the trailing one if alone). Use `app.sized(picker, core.fixed(156), core.fixed(29))` for a stable target. The trailing glyph gets space before the label truncates. Custom child widgets replace default content. Keep them decorative.
+
+For Button, Menu_Item and Tab, `widget.foreground` overrides even selected and disabled ink. Omit it to inherit state colors. Borders, fills and adjacent controls still use the theme.
+
+### Compact icons
+
+Use `app.Icon_Asset` with a positive integer `side`, a row-major square slice of straight RGBA8 `theme.Color` pixels and an optional `retina` slice at twice the side length. Keep the buffers alive through painting. Pass a pointer to `app.asset_icon(ctx, &mark, 20)` or assign it to either icon slot. The renderer uses the larger source above 1×, falling back to the base source when omitted. Logical size stays fixed. With `mask=true`, source alpha multiplies the tint alpha. Otherwise original color and transparency survive disabled states. The canvas backend maps fractional coordinates to device pixels once. Do not round origins or multiply dimensions by display scale.
+
+### Compact typography
+
+Set `tokens.styles[.Message] = {size=13, weight=400, line_height=20, face=.UI}` and apply `app.styled(widget, .Message)` inside that theme. Text, buttons, menu items and fields share the same roles. Other slots are Navigation, Metadata, Heading and Code. Use `.Mono` for code. The line box is at least the natural font height. Zero size inherits the existing widget or theme size. Weights below 600 resolve to regular and higher values to bold. macOS uses the system bold and monospace faces. Web uses CSS font matching, including synthesized bold. SDL falls back to the bundled regular face for unavailable variants.
+
+### Compact textarea
+
+Use `app.textarea(ctx, value, change, "Notes", key=42, min_rows=1, max_rows=7)` in a column with `box.justify = .End` and available vertical space. Keep the key stable. Editor metrics, available width, soft breaks and trailing newlines determine height. Beyond the limit the caret scrolls inside the field. A maximum below the minimum becomes the minimum. Omit `min_rows` for the original three-row layout, or set a fixed box height to bypass intrinsic sizing.

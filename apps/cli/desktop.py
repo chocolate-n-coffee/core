@@ -140,10 +140,121 @@ def preview(binary, steps):
     return json.loads(result.stdout)
 
 
-def mcp(binary, live_name=None):
-    tool = dict(name="preview", description="Replay CNC steps from initial state. Use click=LABEL, type=TEXT, advance=MS, end, escape or screenshot.",
-                inputSchema={"type": "object", "properties": {"steps": {"type": "array", "items": {"type": "string"}}},
-                             "additionalProperties": False})
+def search_docs(gallery, guides, query):
+    terms = query.casefold().split()
+    if not terms:
+        raise ValueError("Provide a search query")
+    entries = [("gallery/" + c["slug"], c["name"], c["help"] + " " + c["signature"]) for c in gallery]
+    for path, guide in guides.items():
+        title = path
+        for paragraph in guide.split("\n\n"):
+            if paragraph.startswith("#"):
+                title = paragraph.splitlines()[0].lstrip("# ")
+            elif paragraph.strip():
+                entries.append((path, title, paragraph.strip()))
+    matches = []
+    for source, title, body in entries:
+        if all(t in (title + " " + body).casefold() for t in terms):
+            matches.append(dict(source=source, title=title, excerpt=body[:1200]))
+    matches.sort(key=lambda hit: -sum(t in hit["title"].casefold() for t in terms))
+    return matches[:10]
+
+
+def check_nodes(nodes, layout):
+    issues = []
+    for node in nodes:
+        if not node["actionable"] or not node["enabled"]:
+            continue
+        b, clip = node["bounds"], node["clip"]
+        reasons = []
+        if layout:
+            if min(b["w"], b["h"]) <= 0:
+                reasons.append("empty bounds")
+            elif any(b[p] < clip[p] - 0.5 or b[p] + b[s] > clip[p] + clip[s] + 0.5
+                     for p, s in (("x", "w"), ("y", "h"))):
+                reasons.append("outside clip (may be intentional scrolling)")
+        else:
+            if not node["label"].strip():
+                reasons.append("missing semantic label")
+            if min(b["w"], b["h"]) < 24:
+                reasons.append("target smaller than 24 logical units")
+        if reasons:
+            issues.append(dict(id=str(node["id"]), label=node["label"], source=node["source"],
+                               bounds=b, reasons=reasons))
+    return dict(issues=issues, scope="Enabled actionable nodes in one preview frame")
+
+
+def mcp(app_name, native, gallery, guides):
+    steps = dict(type="array", maxItems=100, items=dict(type="string", maxLength=4096))
+    string = dict(type="string", minLength=1)
+    tools = {}
+
+    def register(name, description, properties, required=()):
+        schema = dict(type="object", properties=properties, additionalProperties=False, required=list(required))
+        tools[name] = dict(name=name, description=description, inputSchema=schema)
+
+    register("preview", "Replay from initial state. Steps include click=LABEL, type=TEXT, advance=MS, end, escape and screenshot.", {"steps": steps})
+    register("list_components", "Filter the CNC gallery by name, API or purpose.", {"query": string})
+    register("search_docs", "Search bundled desktop and component guides and APIs by keywords.", {"query": string}, ["query"])
+    register("get_component_api", "Look up an Odin signature by component slug or name.", {"component": string}, ["component"])
+    register("get_example", "Get an Odin Workbench snippet by component slug or name.", {"component": string}, ["component"])
+    register("check_layout", "Flag empty or clipped controls after preview steps.", {"steps": steps})
+    register("check_accessibility", "Flag missing labels and small targets. Heuristic only.", {"steps": steps})
+    register("compare_screenshot", "Compare exact PNG bytes from two fresh previews. Leaves the second at build/preview.png.",
+             {"before": dict(steps, maxItems=99), "after": dict(steps, maxItems=99)}, ["before", "after"])
+    if native:
+        register("live", "Operate the running development app. Steps can trigger real effects.", {"steps": steps})
+
+    binary = None
+
+    def call(name, args):
+        nonlocal binary
+        if not isinstance(name, str) or name not in tools or not isinstance(args, dict):
+            raise ValueError("Unknown tool or invalid arguments")
+        schema = tools[name]["inputSchema"]
+        if args.keys() - schema["properties"].keys() or set(schema["required"]) - args.keys():
+            raise ValueError("Unexpected or missing tool argument")
+        for key, value in args.items():
+            if schema["properties"][key]["type"] == "string":
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError("Expected nonempty " + key)
+            elif not isinstance(value, list) or len(value) > schema["properties"][key]["maxItems"] or any(
+                    not isinstance(s, str) or len(s) > 4096 for s in value):
+                raise ValueError("Invalid steps")
+        query = args.get("query", "").strip().casefold()
+        if name == "search_docs":
+            return search_docs(gallery, guides, query)
+        if name == "list_components":
+            return [{k: c[k] for k in ("name", "slug", "api", "help")} for c in gallery
+                    if all(t in " ".join(c[k] for k in ("name", "slug", "api", "help")).casefold()
+                           for t in query.split())]
+        if name in ("get_component_api", "get_example"):
+            key = args["component"].strip().casefold()
+            for c in gallery:
+                if key in (c["name"].casefold(), c["slug"].casefold()):
+                    result = {k: c[k] for k in ("name", "slug", "api", "help", "signature", "file")}
+                    if key in {"button", "icons", "typography", "textarea"}:
+                        result["guidance"] = search_docs(gallery, guides, "compact " + key)
+                    if name == "get_example":
+                        result.update(code=c["code"], context="Workbench sample_view in apps/workbench/examples.odin, app imported from cnc:application")
+                    return result
+            raise ValueError("Unknown component. Use list_components for available slugs.")
+        actions = args.get("steps", [])
+        if name == "live":
+            return live_steps(app_name, actions)
+        if binary is None:
+            BUILD.mkdir(exist_ok=True)
+            binary = compile_app(app_name, True)
+        if name == "compare_screenshot":
+            def capture(sequence):
+                preview(binary, sequence + ["screenshot"])
+                return (BUILD / "preview.png").read_bytes()
+            return dict(identical=capture(args["before"]) == capture(args["after"]))
+        report = preview(binary, actions)
+        if name == "preview":
+            return report
+        return check_nodes(report["nodes"], name == "check_layout")
+
     for line in sys.stdin:
         request = {}
         try:
@@ -161,15 +272,9 @@ def mcp(binary, live_name=None):
             elif method == "ping":
                 result = {}
             elif method == "tools/list":
-                tools = [tool]
-                if live_name:
-                    tools.append(dict(tool, name="live", description="Inspect or operate the running development app. Steps can trigger real effects."))
-                result = dict(tools=tools)
-            elif method == "tools/call" and params.get("name") in (["preview", "live"] if live_name else ["preview"]):
-                steps = params.get("arguments", {}).get("steps", [])
-                if not isinstance(steps, list):
-                    raise ValueError("Expected steps array")
-                report = live_steps(live_name, steps) if params["name"] == "live" else preview(binary, steps)
+                result = dict(tools=list(tools.values()))
+            elif method == "tools/call" and isinstance(params, dict):
+                report = call(params.get("name"), params.get("arguments", {}))
                 result = dict(content=[dict(type="text", text=json.dumps(report))])
             else:
                 raise ValueError("Unknown method or tool")
@@ -363,6 +468,11 @@ def web_target(name, command, root):
 
 
 def main():
+    if sys.argv[1:2] == ["mcp"]:
+        gallery_json, desktop, components = sys.argv[-3:]
+        del sys.argv[-3:]
+        gallery = json.loads(gallery_json)
+        guides = {"docs/DESKTOP.md": desktop, "docs/COMPONENTS.md": components}
     if sys.argv[1:3] == ["add", "--path"]:
         if len(sys.argv) != 4:
             raise ValueError("Usage: cnc add --path DIRECTORY")
@@ -426,9 +536,9 @@ def main():
     if command == "build":
         print(compile_app(name))
         return
-    binary = compile_app(name, True)
     if command == "mcp":
-        return mcp(binary, name if opts.native else None)
+        return mcp(name, opts.native, gallery, guides)
+    binary = compile_app(name, True)
     if command == "bench":
         reports = [preview(binary, opts.steps + ["advance=0"])["profile"] for _ in range(21)]
         print(json.dumps({key: statistics.median(r[key] for r in reports) for key in reports[0]}))

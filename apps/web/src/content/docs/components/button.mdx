@@ -17,6 +17,10 @@ return app.button(ctx, "Save", Message.Save, variant = .Primary, disabled = snap
 See the [native Button preview and API](#api). The interactive
 example below demonstrates low-level hit testing and theme states.
 
+Set `picker.icons = {leading=app.Icon.Settings, trailing=app.Icon.Down, size=14, gap=5}` on a button, or set the same `icons` field on a menu `Choice`. The single actionable widget owns its label, key and accessible name. Switch `picker.icons.icon_only` on to show just the leading glyph (or the trailing one if alone). Use `app.sized(picker, core.fixed(156), core.fixed(29))` for a stable target. The trailing glyph gets space before the label truncates. Custom child widgets replace default content. Keep them decorative.
+
+For Button, Menu_Item and Tab, `widget.foreground` overrides even selected and disabled ink. Omit it to inherit state colors. Borders, fills and adjacent controls still use the theme.
+
 ## Workbench preview
 
 <Example slug="button" part="preview" />

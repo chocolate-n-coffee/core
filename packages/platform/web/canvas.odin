@@ -10,7 +10,8 @@ foreign import browser "cnc"
 foreign browser {
 	box :: proc(x,y,w,h,radius,stroke: f32,rgba: u32) ---
 	clip :: proc(x,y,w,h: f32) ---
-	label :: proc(ptr: rawptr,n: int,x,y,size,width,height: f32,rgba: u32,wrap,paint: bool) -> f32 ---
+	label :: proc(ptr: rawptr,n: int,x,y,size,width,height: f32,rgba: u32,wrap,paint: bool,face: int) -> f32 ---
+	textarea_rows :: proc(p: rawptr,n:int,width,size,h:f32,face:int) -> int ---
 	edit :: proc(enabled: bool) ---
 	caret :: proc(x,y: f32) ---
 	effect :: proc(command: int) ---
@@ -19,23 +20,26 @@ foreign browser {
 canvas :: proc() -> app.Canvas {
 	return {
 		scale=1,
+		textarea_rows=proc(s:string,width,size,h:f32,face:core.Typeface) -> int {
+			return textarea_rows(raw_data(s),len(s),width,size,h,int(face))
+		},
 		fill=proc(_: ^app.Canvas,r: core.Rect,c: theme.Color) { box(r.x,r.y,r.w,r.h,0,0,transmute(u32)c) },
 		fill_rounded=proc(_: ^app.Canvas,r: core.Rect,d: f32,c: theme.Color) { box(r.x,r.y,r.w,r.h,d,0,transmute(u32)c) },
 		stroke_rect=proc(_: ^app.Canvas,r: core.Rect,d: f32,c: theme.Color) { box(r.x,r.y,r.w,r.h,0,d,transmute(u32)c) },
 		set_clip=proc(_: ^app.Canvas,r: core.Rect) { clip(r.x,r.y,r.w,r.h) },
 		clear_clip=proc(_: ^app.Canvas) { clip(0,0,-1,-1) },
-		text_width=proc(_: ^app.Canvas,s: string,size: f32,_: core.Typeface) -> f32 {
-			return label(raw_data(s),len(s),0,0,size,0,0,0,false,false)
+		text_width=proc(_: ^app.Canvas,s: string,size: f32,face: core.Typeface) -> f32 {
+			return label(raw_data(s),len(s),0,0,size,0,0,0,false,false,int(face))
 		},
-		line_height=proc(_: ^app.Canvas,size: f32,_: core.Typeface) -> f32 { return size*1.3 },
-		text=proc(_: ^app.Canvas,s: string,x,y,size: f32,c: theme.Color,w: f32,_: core.Typeface) {
-			_ = label(raw_data(s),len(s),x,y,size,w,1e6,transmute(u32)c,false,true)
+		line_height=proc(_: ^app.Canvas,size: f32,face: core.Typeface) -> f32 { return size*1.3 },
+		text=proc(_: ^app.Canvas,s: string,x,y,size: f32,c: theme.Color,w: f32,face: core.Typeface) {
+			_ = label(raw_data(s),len(s),x,y,size,w,1e6,transmute(u32)c,false,true,int(face))
 		},
-		measure_wrapped=proc(_: ^app.Canvas,s: string,size,w: f32,_: core.Typeface) -> core.Size {
-			return {w,label(raw_data(s),len(s),0,0,size,w,0,0,true,false)}
+		measure_wrapped=proc(_: ^app.Canvas,s: string,size,w: f32,face: core.Typeface) -> core.Size {
+			return {w,label(raw_data(s),len(s),0,0,size,w,0,0,true,false,int(face))}
 		},
-		draw_wrapped=proc(_: ^app.Canvas,s: string,r: core.Rect,size: f32,c: theme.Color,_: core.Typeface) {
-			_ = label(raw_data(s),len(s),r.x,r.y,size,r.w,r.h,transmute(u32)c,true,true)
+		draw_wrapped=proc(_: ^app.Canvas,s: string,r: core.Rect,size: f32,c: theme.Color,face: core.Typeface) {
+			_ = label(raw_data(s),len(s),r.x,r.y,size,r.w,r.h,transmute(u32)c,true,true,int(face))
 		},
 	}
 }
@@ -79,7 +83,7 @@ dispatch :: proc(session: ^app.Session($M),kind: int,x,y,dy: f32,key,mods,n: int
 foreign browser {
 	node :: proc "c" (id,parent: u64, kind,hint: int, x,y,w,h,cx,cy,cw,ch,size,value: f32,
 		label: rawptr,n: int, placeholder: rawptr,pn: int, flags: int, step: f32, limit: int,
-		fill,ink,border: u32, radius: f32, help: rawptr,hn: int) -> bool ---
+		fill,ink,border: u32, radius: f32, help: rawptr,hn: int,face:int,line:f32) -> bool ---
 }
 
 presenter :: proc($M: typeid) -> proc(app.Surface_Node(M)) -> bool {
@@ -89,12 +93,15 @@ presenter :: proc($M: typeid) -> proc(app.Surface_Node(M)) -> bool {
 			int(item.paint!=nil)<<3 | int(item.wrap)<<4 | int(info.modal)<<5 |
 			int(info.shade)<<6 | int(info.blocked)<<7 | int(info.popup)<<8 |
 			int(item.box.scroll)<<9 | int(item.on_reorder!=nil)<<10 |
-			int(item.on_context!=nil)<<11 | int(item.code)<<12
+			int(item.on_context!=nil)<<11 | int(item.code)<<12 |
+			int(item.icons.leading!=nil || item.icons.trailing!=nil)<<13 |
+			int(len(item.children)>0)<<14 | int(item.min_rows>0)<<15 |
+			int(item.kind==.Text && item.wrap && item.line_height>0)<<16
 		return node(u64(info.id),u64(info.parent),int(item.kind),int(item.surface_hint),
 			r.x,r.y,r.w,r.h,clip.x,clip.y,clip.w,clip.h,item.font_size,item.value,
 			raw_data(item.label),len(item.label),raw_data(item.placeholder),len(item.placeholder),
 			flags,item.step,item.digit_limit,transmute(u32)info.look.fill,transmute(u32)info.look.ink,
-			transmute(u32)info.look.border,info.look.radius,raw_data(item.hint),len(item.hint))
+			transmute(u32)info.look.border,info.look.radius,raw_data(item.hint),len(item.hint),int(item.face),item.line_height)
 	}
 }
 

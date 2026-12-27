@@ -47,6 +47,7 @@ menu :: proc(ctx: ^Build_Context($M), choices: []Choice(M)) -> Widget(M) {
 	for item, i in choices {
 		items[i] = button(ctx, item.label, item.message, item.key, .Ghost, item.selected, item.disabled)
 		items[i].kind = .Menu_Item
+		items[i].icons = item.icons
 	}
 	panel := card(ctx, items)
 	panel.box.align = .Stretch

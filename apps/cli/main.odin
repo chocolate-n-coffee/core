@@ -146,7 +146,7 @@ files := [?]Template_File{
 	{"README.md", #load("templates/README.md")},
 }
 
-VERSION :: "0.0.33"
+VERSION :: "0.0.35"
 USAGE :: "Usage: cnc create [project-name] | add charts | add --path DIRECTORY | platform add web|macos|linux|windows | doctor | build [--target web|macos|linux|windows] | dev [--native] [--target web|macos|linux|windows] | live | profile | click | type | record | replay | test | inspect | screenshot | bench | mcp | release | bundle [--app NAME]"
 
 main :: proc() {
@@ -200,6 +200,10 @@ run :: proc(args: []string) -> int {
 		command := make([dynamic]string, 0, len(args)+4, context.temp_allocator)
 		append(&command, "python3", "-c", #load("desktop.py", string), VERSION)
 		append(&command, ..args)
+		if args[0] == "mcp" {
+			append(&command, #load("../web/src/gallery.json", string),
+			       #load("../../docs/DESKTOP.md", string), #load("../../docs/COMPONENTS.md", string))
+		}
 		child, err := os.process_start({command = command[:], stdin = os.stdin, stdout = os.stdout, stderr = os.stderr})
 		if err != nil { fmt.eprintln(os.error_string(err)); return 1 }
 		result, wait_err := os.process_wait(child)

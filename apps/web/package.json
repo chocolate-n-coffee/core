@@ -1,7 +1,7 @@
 {
   "name": "@cnc/web",
   "type": "module",
-  "version": "0.0.33",
+  "version": "0.0.35",
   "private": true,
   "scripts": {
     "dev": "bun --bun astro dev",

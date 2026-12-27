@@ -1,6 +1,5 @@
 package application
 
-import "core:strings"
 import "core:fmt"
 import "core:unicode/utf8"
 import core "cnc:cnc_core"
@@ -285,15 +284,17 @@ field_caret :: proc(node: ^View_Node($M)) -> core.Rect {
 	line := line_at(field, position)
 	begin := field.lines[line] if len(field.lines)>0 else 0
 	size := font_size(node)
-	w := node.canvas->text_width(before[begin:], size)
+	w := node.canvas->text_width(before[begin:], size, node.widget.face)
 	if composition.text != "" {
 		selection := composition.selection.? or_else core.Text_Selection{len(composition.text), len(composition.text)}
-		w += node.canvas->text_width(composition.text[:selection.end], size)
+		w += node.canvas->text_width(composition.text[:selection.end], size, node.widget.face)
 	}
-	h := node.canvas->line_height(size)
+	h := max(node.widget.line_height,node.canvas->line_height(size,node.widget.face))
 	y := f32(line) * h
 	field.shift_x = clamp(field.shift_x, max(0, w - max(0, r.w - 18 - gutter(node))), w)
-	field.shift_y = clamp(field.shift_y, max(0, y + h - max(h, r.h - 12)), y)
+	viewport := max(h, r.h-12)
+	last := max(0, f32(len(field.lines))*h-viewport)
+	field.shift_y = clamp(field.shift_y, max(0, y+h-viewport), min(y,last))
 	return {r.x + gutter(node) + 8 + w - field.shift_x, r.y + 6 + y - field.shift_y, 1, h}
 }
 
@@ -302,16 +303,16 @@ field_offset :: proc(node: ^View_Node($M), x, y: f32) -> int {
 	r, field := node.layout.bounds, node.edit
 	value := core.text_edit_text(&field.edit)
 	size := font_size(node)
-	line := int(max(0, (y - r.y - 6 + field.shift_y) / max(1, node.canvas->line_height(size))))
+	h := max(1, node.widget.line_height, node.canvas->line_height(size,node.widget.face))
+	line := int(max(0, (y - r.y - 6 + field.shift_y) / h))
 	if line >= max(1,len(field.lines)) { return len(value) }
 	start := field.lines[line] if len(field.lines)>0 else 0
-	end := strings.index_byte(value[start:], '\n')
-	line_text := value[start:] if end < 0 else value[start:start + end]
+	line_text := row_text(value,field.lines[:],line)
 	goal := x - r.x - gutter(node) - 8 + field.shift_x
 	previous: f32
 	iterator := utf8.decode_grapheme_iterator_make(line_text)
 	for _, cluster in utf8.decode_grapheme_iterate(&iterator) {
-		width := node.canvas->text_width(line_text[:cluster.byte_index + len(cluster.text)], size)
+		width := node.canvas->text_width(line_text[:cluster.byte_index + len(cluster.text)], size, node.widget.face)
 		if goal < (previous + width) / 2 { return start + cluster.byte_index }
 		previous = width
 	}
@@ -324,42 +325,43 @@ paint_field :: proc(node: ^View_Node($M), focused: bool) {
 	r, field, canvas := node.layout.bounds, node.edit, node.canvas
 	p, size := node.colors.colors, font_size(node)
 	value := core.text_edit_text(&field.edit)
+	natural := canvas->line_height(size,node.widget.face)
+	h := max(node.widget.line_height,natural)
 	if !focused && value == "" {
-		canvas->text(node.widget.placeholder, r.x + 8, r.y + 6, size, p.muted, r.w - 16)
+		canvas->text(node.widget.placeholder, r.x + 8, r.y + 6 + (h-natural)/2, size, p.muted, r.w - 16,node.widget.face)
 		return
 	}
-	h := canvas->line_height(size)
+	p.ink = node.widget.foreground.? or_else p.ink
 	caret := field_caret(node)
-	x, y := r.x + gutter(node) + 8 - field.shift_x, r.y + 6 - field.shift_y
+	x, y := r.x + gutter(node) + 8 - field.shift_x, r.y + 6 + (h-natural)/2 - field.shift_y
 	selection := core.text_edit_selection(&field.edit)
 	composition := core.text_edit_composition(&field.edit)
 	canvas->set_clip(core.intersect(node.layout.clip, {r.x + gutter(node) + 7, r.y + 4, max(0, r.w - 14 - gutter(node)), max(0, r.h - 8)}))
 	visible := clamp(int((node.layout.clip.y-y)/max(1,h)),0,max(0,len(field.lines)-1))
 	start := field.lines[visible] if len(field.lines)>0 else 0
 	y += f32(visible)*h
-	value = value[start:]
-	for line in strings.split_iterator(&value, "\n") {
+	for index in visible..<max(1,len(field.lines)) {
+		if len(field.lines)>0 { start = field.lines[index] }
+		line := row_text(value,field.lines[:],index)
 		if y >= node.layout.clip.y + node.layout.clip.h { break }
-		end := start + len(line)
 		first, last := clamp(selection.start - start, 0, len(line)), clamp(selection.end - start, 0, len(line))
 		if focused && first != last {
-			a := canvas->text_width(line[:first], size)
-			b := canvas->text_width(line[:last], size)
+			a := canvas->text_width(line[:first], size, node.widget.face)
+			b := canvas->text_width(line[:last], size, node.widget.face)
 			fill(canvas, {x + a, y, b - a, h}, p.hover)
 		}
-		if focused && composition.text != "" && selection.start >= start && selection.start <= end {
-			before := canvas->text_width(line[:first], size)
-			width := canvas->text_width(composition.text, size)
-			canvas->text(line[:first], x, y, size, p.ink)
-			canvas->text(composition.text, x + before, y, size, p.focus)
-			canvas->text(line[last:], x + before + width, y, size, p.ink)
+		if focused && composition.text != "" && index == line_at(field,selection.start) {
+			before := canvas->text_width(line[:first], size, node.widget.face)
+			width := canvas->text_width(composition.text, size, node.widget.face)
+			canvas->text(line[:first], x, y, size, p.ink, 1e9, node.widget.face)
+			canvas->text(composition.text, x + before, y, size, p.focus, 1e9, node.widget.face)
+			canvas->text(line[last:], x + before + width, y, size, p.ink, 1e9, node.widget.face)
 			fill(canvas, {x + before, y + h - 1, width, 1}, p.focus)
 		} else {
 			if node.widget.code { paint_code_line(canvas,line,x,y,size,p) }
-			else { canvas->text(line, x, y, size, p.ink) }
+			else { canvas->text(line, x, y, size, p.ink, 1e9, node.widget.face) }
 		}
 		y += h
-		start = end + 1
 	}
 	if focused { fill(canvas, caret, p.focus) }
 	if node.widget.code {
@@ -393,4 +395,66 @@ reindex :: proc(field: ^Field_State, start: int) {
 	for i := start; i < len(value); i += 1 {
 		if value[i]=='\n' { append(&field.lines,i+1) }
 	}
+}
+
+// Use byte offsets throughout. Soft breaks consume no bytes, hard breaks
+// consume the newline and may leave a final empty row.
+@(private)
+wrap_offsets :: proc(node: ^View_Node($M), value: string, width: f32, lines: ^[dynamic]int) {
+	clear(lines)
+	append(lines,0)
+	start := 0
+	it := utf8.decode_grapheme_iterator_make(value)
+	for _, cluster in utf8.decode_grapheme_iterate(&it) {
+		at := cluster.byte_index
+		end := at+len(cluster.text)
+		if value[end-1]=='\n' {
+			start = end
+			append(lines,start)
+		} else if at>start && node.canvas->text_width(value[start:end],font_size(node),node.widget.face)>width {
+			start = at
+			append(lines,start)
+		}
+	}
+}
+
+@(private)
+row_text :: proc(value: string, offsets: []int, index: int) -> string {
+	if len(offsets)==0 { return value }
+	start := offsets[index]
+	end := offsets[index+1] if index+1<len(offsets) else len(value)
+	if end>start && value[end-1]=='\n' {
+		end-=1
+		if end>start && value[end-1]=='\r' { end-=1 }
+	}
+	return value[start:end]
+}
+
+@(private)
+wrap_field :: proc(node: ^View_Node($M), width: f32) -> int {
+	field := node.edit
+	value := core.text_edit_text(&field.edit)
+	if measure := node.canvas.textarea_rows; measure != nil {
+		h := max(node.widget.line_height,node.canvas->line_height(font_size(node),node.widget.face))
+		if rows := measure(value,width,font_size(node),h,node.widget.face); rows>0 { return rows }
+	}
+	wrap_offsets(node,value,max(1,width-18-gutter(node)),&field.lines)
+	return len(field.lines)
+}
+
+@(private)
+styled_lines :: proc(node: ^View_Node($M), r: core.Rect, ink: theme.Color, paint: bool) -> f32 {
+	c,w := node.canvas,node.widget
+	offsets := make([dynamic]int)
+	defer delete(offsets)
+	wrap_offsets(node,w.label,r.w,&offsets)
+	natural := c->line_height(font_size(node),w.face)
+	h := max(w.line_height,natural)
+	if paint {
+		for _,i in offsets {
+			if f32(i)*h >= r.h { break }
+			c->text(row_text(w.label,offsets[:],i),r.x,r.y+f32(i)*h+(h-natural)/2,font_size(node),ink,r.w,w.face)
+		}
+	}
+	return h*f32(len(offsets))
 }

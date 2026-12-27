@@ -168,6 +168,15 @@ build_node :: proc(frame: ^Frame($M), widget: Widget(M), inherited: ^theme.Theme
 		node.colors = new(theme.Theme, frame.allocator)
 		node.colors^ = override
 	}
+	if role, ok := widget.text_role.?; ok {
+		style := node.colors.styles[role]
+		if style.size > 0 { node.widget.font_size = style.size }
+		node.widget.line_height = style.line_height
+		node.widget.face = style.face
+		if style.weight >= 600 {
+			node.widget.face = .Mono_Bold if style.face == .Mono else .Bold
+		}
+	}
 	node.layout.box = widget.box
 	node.layout.user = node
 	if widget.box.scroll {
@@ -295,21 +304,35 @@ measure_node :: proc($M: typeid) -> core.Measure_Box {
 		if width < 0 {
 			if widget.kind != .Text_Field || !widget.multiline {
 				label_w = node.canvas->text_width(widget.label, size, widget.face)
+				if has_icons(widget.icons) {
+					label_w = icon_content_width(widget.icons, label_w)
+				}
 			}
 		} else if widget.kind == .Text && widget.wrap {
+			if widget.line_height > 0 { return {width, styled_lines(node, {w=width}, {}, false)} }
 			return node.canvas->measure_wrapped(widget.label, size, width, widget.face)
 		} else {
-			line = node.canvas->line_height(size, widget.face)
+			line = max(widget.line_height, node.canvas->line_height(size, widget.face))
 		}
 		#partial switch widget.kind {
 		case .Text: return {label_w, line}
 		case .Button, .Menu_Item:
-			return {label_w + 2 * metrics.button.padding_x, max(metrics.button.min_height, line + 2 * metrics.button.padding_y)}
+			target := metrics.button.min_height
+			if has_icons(widget.icons) {
+				side := widget.icons.size if widget.icons.size>0 else 16
+				return {max(target,label_w+2*metrics.button.padding_x),max(target,side,line+2*metrics.button.padding_y)}
+			}
+			return {label_w + 2 * metrics.button.padding_x, max(target, line + 2 * metrics.button.padding_y)}
 		case .Tab:
 			return {label_w + 2 * metrics.tab.padding_x, max(metrics.tab.min_height, line + 2 * metrics.tab.padding_y)}
 		case .Badge: return {label_w + 16, line + 6}
 		case .Checkbox, .Switch, .Radio: return {label_w + 48, max(28, line + 8)}
-		case .Text_Field: return {max(label_w + 16, 120), max(32, (3 if widget.multiline else 1) * line + 12)}
+		case .Text_Field:
+			if width >= 0 && widget.multiline && widget.min_rows > 0 && node.edit != nil {
+				rows := wrap_field(node, width)
+				return {120, f32(clamp(rows, widget.min_rows, max(widget.min_rows, widget.max_rows))) * line + 12}
+			}
+			return {max(label_w + 16, 120), max(32, (3 if widget.multiline else 1) * line + 12)}
 		}
 		return {}
 	}
@@ -391,12 +414,17 @@ paint_node :: proc(node: ^View_Node($M), interaction: core.Interaction) {
 	#partial switch w.kind {
 	case .Text:
 		if w.wrap {
-			canvas->draw_wrapped(w.label, r, size, ink, w.face)
-		} else { canvas->text(w.label, r.x, r.y, size, ink, r.w, w.face) }
+			if w.line_height > 0 { _ = styled_lines(node, r, ink, true) }
+			else { canvas->draw_wrapped(w.label, r, size, ink, w.face) }
+		} else {
+			offset := max(0, w.line_height - canvas->line_height(size,w.face)) / 2 if w.line_height > 0 else 0
+			canvas->text(w.label, r.x, r.y + offset, size, ink, r.w, w.face)
+		}
 	case .Button, .Tab, .Checkbox, .Switch, .Radio, .Slider, .Text_Field, .Menu_Item:
 		visual := theme.Visual{interaction.hovered == node.id, interaction.pressed == node.id,
 			interaction.focused == node.id, w.selected, w.disabled}
 		look := theme.appearance(tokens, w.variant, visual)
+		look.ink = w.foreground.? or_else look.ink
 		edge, stroke := look.border, f32(1)
 		if look.focus.a > 0 { edge, stroke = look.focus, 2 }
 		if edge.a > 0 && look.fill.a > 0 {
@@ -411,7 +439,7 @@ paint_node :: proc(node: ^View_Node($M), interaction: core.Interaction) {
 		paint_control_body(node, look)
 	case .Badge:
 		canvas->fill_rounded(r, tokens.radius.pill, p.hover)
-		canvas->text(w.label, r.x + 8, r.y + 3, size, ink, r.w - 16)
+		canvas->text(w.label, r.x + 8, r.y + (r.h-canvas->line_height(size,w.face))/2, size, ink, r.w - 16,w.face)
 	case .Separator: fill(canvas, r, p.border)
 	case .Divider:
 		fill(canvas, r, p.hover if interaction.hovered == node.id else p.canvas)
@@ -427,8 +455,12 @@ paint_control_body :: proc(node: ^View_Node($M), look: theme.Appearance) {
 	r, p, canvas := node.layout.bounds, node.colors.colors, node.canvas
 	size := font_size(node)
 	if w.kind == .Text_Field { paint_field(node, look.focus.a > 0); return }
-	line := canvas->line_height(size)
-	x := r.x + max(8, (r.w - canvas->text_width(w.label, size)) / 2)
+	line := canvas->line_height(size, w.face)
+	if has_icons(w.icons) {
+		paint_control_icons(node, look.ink)
+		return
+	}
+	x := r.x + max(8, (r.w - canvas->text_width(w.label, size, w.face)) / 2)
 	label, ink := w.label, look.ink
 	#partial switch w.kind {
 	case .Menu_Item: x = r.x + 8
@@ -460,9 +492,9 @@ paint_control_body :: proc(node: ^View_Node($M), look: theme.Appearance) {
 	}
 	if w.display != "" {
 		label = w.display
-		x = r.x + max(2,(r.w-canvas->text_width(label,size))/2)
+		x = r.x + max(2,(r.w-canvas->text_width(label,size,w.face))/2)
 	}
-	canvas->text(label, x, r.y + (r.h - line) / 2, size, ink, r.x + r.w - x - 6)
+	canvas->text(label, x, r.y + (r.h - line) / 2, size, ink, r.x + r.w - x - 6, w.face)
 }
 
 @(private)

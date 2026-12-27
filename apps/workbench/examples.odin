@@ -11,7 +11,7 @@ example_code :: "main :: proc() {\n    count := 42\n    // Save the draft\n    s
 sample_rows := [3]app.Table_Row{{{"Notes","Draft"},1},{{"Archive","Ready"},2},{{"Research","Draft"},3}}
 Sample :: struct { name, help: string, height: f32 }
 samples := [?]Sample{
-	{"Button", "Try the primary and outline variants, then disable the action.", 0},
+	{"Button", "Switch the model picker between labeled and icon-only modes.", 0},
 	{"Accordion", "Expand a section to read its content.", 0},
 	{"Alert", "Switch between success and error feedback.", 0},
 	{"Alert Dialog", "Confirm or cancel an operation. Escape cancels.", 0},
@@ -71,7 +71,7 @@ samples := [?]Sample{
 	{"Switch", "Change the notification preference.", 0},
 	{"Table", "Use Name to sort the rows.", 198},
 	{"Tabs", "Select an active tab with the mouse or keyboard.", 0},
-	{"Textarea", "Edit multiple lines of text.", 0},
+	{"Textarea", "Grow from one to seven rows, then scroll.", 198},
 	{"Toast", "Show a temporary notice and dismiss it.", 0},
 	{"Toggle", "Switch a button between active and inactive.", 0},
 	{"Toggle Group", "Choose one of two related actions.", 0},
@@ -129,8 +129,13 @@ sample_view :: proc(ctx:^Context,s:Snapshot) -> Widget {
 	}
 	switch samples[g.index].name {
 	case "Button":
-		return app.button(ctx,"Saved" if checked else "Save changes",check,
+		picker := app.button(ctx,"Choose model" if !checked else "Model selected",check,key=197,
 			variant=.Outline if alt else .Primary)
+		picker.icons = {leading=app.Icon.Settings,trailing=app.Icon.Down,size=14,gap=5,
+			icon_only=alt || ctx.viewport.w<320}
+		picker.font_size = 13
+		return app.column(ctx,{app.sized(picker,core.fixed(156),core.fixed(29)),
+			app.button(ctx,"Saved" if g.checked else "Save changes",check,variant=.Outline)},6)
 	case "Accordion":
 		return app.accordion(ctx,{{label="What is CNC?",open=g.checked,toggle=check,
 			body=detail}})
@@ -200,6 +205,7 @@ sample_view :: proc(ctx:^Context,s:Snapshot) -> Widget {
 	case "Drawer":
 		return app.drawer(ctx,trigger,panel,g.open,close)
 	case "Dropdown Menu":
+		choices[0].icons = {leading=app.Icon.Folder,trailing=app.Icon.Next,size=14,gap=6}
 		return app.dropdown_menu(ctx,trigger,choices[:],g.open,close)
 	case "Empty":
 		return app.empty_state(ctx,"No projects","Create a workspace to get started.",save)
@@ -313,7 +319,11 @@ sample_view :: proc(ctx:^Context,s:Snapshot) -> Widget {
 	case "Tabs":
 		return app.tabs(ctx,choices[:],6)
 	case "Textarea":
-		return app.textarea(ctx,value,change_input,"Notes")
+		composer := app.textarea(ctx,value,change_input,"Notes",min_rows=1,max_rows=7)
+		stack := app.column(ctx,{composer})
+		stack.box.height = core.fixed(170)
+		stack.box.justify = .End
+		return stack
 	case "Toast":
 		return app.toast(ctx,trigger,"Workspace saved",g.open,close)
 	case "Toggle":
@@ -326,13 +336,31 @@ sample_view :: proc(ctx:^Context,s:Snapshot) -> Widget {
 		return app.trace(ctx,{{title="Compile",detail="8 modules built",duration="82 ms",
 			open=checked,toggle=check,tone=.Success}})
 	case "Typography":
-		return app.column(ctx,{app.typography(ctx,"Project notes",.Title),
-			app.typography(ctx,"Introduction",.Heading),detail,app.typography(ctx,
-			"Updated today",.Caption)},6)
+		tokens := ctx.theme
+		tokens.styles[.Heading] = {size=15,weight=700,line_height=22}
+		tokens.styles[.Message] = {size=13,line_height=20}
+		tokens.styles[.Metadata] = {size=12,line_height=18}
+		tokens.styles[.Code] = {size=13,line_height=20,face=.Mono}
+		return app.theme_scope(app.column(ctx,{
+			app.styled(app.text(ctx,"Project notes"),.Heading),
+			app.styled(app.text(ctx,"Draft ready for review"),.Message),
+			app.styled(app.text(ctx,"Today at 09:42"),.Metadata),
+			app.styled(app.text(ctx,"count := 42"),.Code)},6),tokens)
 	case "Icons":
-		return app.row(ctx,{app.icon(ctx,.Add),app.icon(ctx,.Close),app.icon(ctx,.Search),
-			app.icon(ctx,.Check),app.icon(ctx,.Settings),app.icon(ctx,.Folder),app.icon(ctx,
-			.Play)},14)
+		a := theme.Color{238,106,51,255}
+		b := theme.Color{51,143,215,190}
+		pixels := make([]theme.Color,4,ctx.allocator)
+		pixels[0],pixels[1],pixels[2] = a,b,a
+		mark := new(app.Icon_Asset,ctx.allocator)
+		mark^ = {side=2,pixels=pixels}
+		mask := new(app.Icon_Asset,ctx.allocator)
+		mask^ = {side=2,pixels=pixels,mask=true}
+		small := app.button(ctx,"Small mark",check,variant=.Ghost)
+		small.icons = {leading=mask,trailing=mark,size=14,gap=4}
+		large := app.button(ctx,"Large mark",check,variant=.Ghost)
+		large.icons = {leading=mask,trailing=mark,size=20,gap=4}
+		return app.column(ctx,{app.sized(small,core.fixed(161),core.fixed(29)),
+			app.sized(large,core.fixed(163),core.fixed(30))},5.5)
 	case "Titlebar":
 		return app.titlebar(ctx,"Notes",{save})
 	case "Toolbar":

@@ -18,6 +18,7 @@ Canvas :: struct {
 	set_clip: proc(^Canvas, core.Rect),
 	clear_clip: proc(^Canvas),
 	scale: f32,
+	textarea_rows: proc(string, f32, f32, f32, core.Typeface) -> int,
 	begin_paint: proc(^Canvas, ^core.Paint_Span, bool) -> bool,
 	end_paint: proc(^Canvas, ^core.Paint_Span),
 	begin_glass: proc(^Canvas, core.Rect, f32, theme.Color) -> bool,

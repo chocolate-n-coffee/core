@@ -1,4 +1,4 @@
-import {renderer,rgba} from './canvas.js';
+import {renderer,rgba,fontFamily,fontWeight} from './canvas.js';
 
 // Keep IDs as BigInts across the ABI. Odin hashes use more than 53 bits.
 const kinds = ['Empty','Container','Scaffold','Text','Button','Tab','Badge','Separator',
@@ -133,15 +133,30 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
     el.inert=cw<=0 || ch<=0;
     return el;
   }
+  // Measure with the browser editor itself, including word breaks and its
+  // trailing empty line. Never resize the live selection during measurement.
+  const probe=document.createElement('textarea');
+  probe.tabIndex=-1;
+  probe.setAttribute('aria-hidden','true');
+  function textarea_rows(p,n,width,size,line,face) {
+    if (!probe.isConnected) document.body.append(probe);
+    Object.assign(probe.style,{position:'fixed',left:'0',top:'0',visibility:'hidden',pointerEvents:'none',height:'0px',
+      minHeight:'0',boxSizing:'border-box',border:'1px solid transparent',letterSpacing:'normal',
+      width:px(width),padding:'5px 8px',fontSize:px(size),lineHeight:px(line),
+      fontFamily:fontFamily(face),fontWeight:fontWeight(face),overflow:'hidden'});
+    probe.value=read(p,n);
+    return Math.max(1,Math.round((probe.scrollHeight-10)/line));
+  }
   function node(id,parent,index,hint,x,y,w,h,cx,cy,cw,ch,size,value,p,n,pp,pn,flags,
-                step,limit,fill,ink,border,radius,help,hn) {
+                step,limit,fill,ink,border,radius,help,hn,face,line) {
     const kind=kinds[index], label=read(p,n), enabled=!!(flags&1), selected=!!(flags&2);
     if (!kind) throw Error('Unsupported CNC widget kind '+index);
     if (hint===1 && flags&8) throw Error('Custom painting requires a Canvas surface');
     const inherited=layers.get(parent);
     // Break drawing at a native overlay. Later siblings receive a new layer
     // so a later canvas widget cannot be hidden behind the overlay.
-    const canvas=!!(hint===2 || (hint===0 && (inherited || flags&8)));
+    const decorated=!!(flags&8192);
+    const canvas=!!(decorated || flags&65536 || hint===2 || (hint===0 && (inherited || flags&8)));
     if (!canvas || kind==='Text_Field') contiguous=null;
     const bounds=[x,y,w,h,cx,cy,cw,ch];
     const tag=kind==='Text_Field' && flags&4?'textarea':tags[kind]||'div';
@@ -151,6 +166,7 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
       if (inherited && contiguous===inherited) current=inherited;
       else {
         const layer=position('canvas:'+id,'canvas',kind,...bounds);
+        layer.setAttribute('aria-hidden',String(decorated));
         layer.setAttribute('aria-label',label||kind);
         layer.inert ||= !!(flags&128);
         current=surface(layer,x,y,w,h);
@@ -162,6 +178,11 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
     el=position(id,tag,kind,...bounds);
     el.inert ||= !!(flags&128);
     el.toggleAttribute('data-proxy',!!canvas && kind!=='Text_Field');
+    el.toggleAttribute('data-decorated',decorated);
+    el.toggleAttribute('data-autosize',!!(flags&32768));
+    el.style.fontFamily=face || flags&32768 ? fontFamily(face) : '';
+    el.style.fontWeight=face?fontWeight(face):'';
+    el.style.lineHeight=(line || flags&32768) ? px(Math.max(line,size*1.3)) : '';
     el.toggleAttribute('data-scroll',!!(flags&512));
     el.toggleAttribute('data-code',!!(flags&4096));
     el.toggleAttribute('data-shade',!!(flags&32 && flags&64));
@@ -207,8 +228,10 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
     } else if (tag==='progress') {
       el.value=value; el.setAttribute('aria-label',label||'Progress');
     } else {
-      if (tag!=='div' && el.textContent!==label) el.textContent=label;
+      const visible=tag==='button' && (decorated || flags&16384) ? '' : label;
+      if (tag!=='div' && el.textContent!==visible) el.textContent=visible;
       if (tag==='button') {
+        el.setAttribute('aria-label',label);
         el.disabled=!enabled;
         if (kind==='Tab') {
           el.setAttribute('role','tab');
@@ -340,7 +363,7 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
   const response=await fetch(wasm);
   if (!response.ok) throw Error('Cannot load '+wasm);
   const {instance}=await WebAssembly.instantiate(await response.arrayBuffer(),{
-    cnc:{configure,node,effect,system_dark:()=>scheme.matches,reduced_motion:()=>motion.matches,box:(...a)=>current.box(...a),clip:(...a)=>current.clip(...a),
+    cnc:{configure,node,textarea_rows,effect,system_dark:()=>scheme.matches,reduced_motion:()=>motion.matches,box:(...a)=>current.box(...a),clip:(...a)=>current.clip(...a),
       label:(...a)=>(a[9]?current:measure).label(...a),edit(){},caret(){}},
     odin_env:{tick_now:()=>performance.now(),sin:Math.sin,cos:Math.cos,
       rand_bytes:(p,n)=>crypto.getRandomValues(bytes(p,n)),
@@ -349,12 +372,13 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
   api=instance.exports;
   api._start();
   ready(api,schedule);
+  document.fonts.addEventListener('loadingdone',schedule,listeners);
   motion.addEventListener('change',schedule,listeners);
   scheme.addEventListener('change',schedule,listeners);
   await document.fonts.load('16px "CNC Atkinson"');
   const observer=new ResizeObserver(schedule);
   observer.observe(root);
   schedule();
-  return ()=>{ disposed=true; abort.abort(); observer.disconnect(); cancelAnimationFrame(pending);
+  return ()=>{ disposed=true; probe.remove(); abort.abort(); observer.disconnect(); cancelAnimationFrame(pending);
     graphics?.destroy(); api.dispose?.(); api=null; root.replaceChildren(); elements.clear(); layers.clear(); };
 }

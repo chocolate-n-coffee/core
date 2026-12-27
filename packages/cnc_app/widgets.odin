@@ -96,6 +96,11 @@ kbd :: components.kbd
 aspect_ratio :: components.aspect_ratio
 Direction :: components.Direction
 direction :: components.direction
+styled :: components.styled
+Control_Icons :: components.Control_Icons
+Icon_Asset :: components.Icon_Asset
+Glyph :: components.Glyph
+asset_icon :: components.asset_icon
 Icon :: components.Icon
 icon :: components.icon
 spinner :: components.spinner

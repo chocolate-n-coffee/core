@@ -96,6 +96,11 @@ kbd :: application.kbd
 aspect_ratio :: application.aspect_ratio
 Direction :: application.Direction
 direction :: application.direction
+styled :: application.styled
+Control_Icons :: application.Control_Icons
+Icon_Asset :: application.Icon_Asset
+Glyph :: application.Glyph
+asset_icon :: application.asset_icon
 Icon :: application.Icon
 icon :: application.icon
 spinner :: application.spinner

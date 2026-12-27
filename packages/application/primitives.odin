@@ -192,3 +192,97 @@ empty_state :: proc(ctx: ^Build_Context($M), title, description: string, action:
 	return column(ctx,{typography(ctx,title,.Heading),typography(ctx,description,.Muted),action},
 		ctx.theme.space.sm,core.inset(ctx.theme.space.lg),.Center)
 }
+
+// Row-major square RGBA sources. A mask uses the source alpha only.
+Icon_Asset :: struct {
+	side: int,
+	pixels, retina: []theme.Color,
+	mask: bool,
+}
+Glyph :: union { Icon, ^Icon_Asset }
+Control_Icons :: struct {
+	leading, trailing: Glyph,
+	size, gap: f32,
+	icon_only: bool,
+}
+
+has_icons :: proc(i: Control_Icons) -> bool {
+	return i.leading != nil || i.trailing != nil
+}
+
+icon_content_width :: proc(i: Control_Icons, label: f32) -> f32 {
+	count := int(i.leading != nil) + int(i.trailing != nil)
+	size := i.size if i.size > 0 else 16
+	if i.icon_only { return size }
+	return label + f32(count)*(size+i.gap)
+}
+
+@(private)
+paint_glyph :: proc(c: ^Canvas, r: core.Rect, t: ^theme.Theme, glyph: Glyph, ink: theme.Color) {
+	switch g in glyph {
+	case Icon:
+		symbol := Symbol{glyph=g, ink=ink}
+		paint_symbol(c,r,t,&symbol)
+	case ^Icon_Asset:
+		if g == nil || g.side <= 0 { return }
+		n, pixels := g.side, g.pixels
+		if c.scale > 1 && len(g.retina) > 0 { n, pixels = n*2, g.retina }
+		if len(pixels) != n*n { return }
+		for y in 0..<n {
+			for x := 0; x < n; {
+				color := pixels[y*n+x]
+				end := x+1
+				for end<n && pixels[y*n+end]==color { end+=1 }
+				if color.a != 0 {
+					if g.mask {
+						color = {ink.r,ink.g,ink.b,u8((u32(ink.a)*u32(color.a)+127)/255)}
+					}
+					c->fill({r.x+r.w*f32(x)/f32(n),r.y+r.h*f32(y)/f32(n),
+						r.w*f32(end-x)/f32(n),r.h/f32(n)},color)
+				}
+				x = end
+			}
+		}
+	}
+}
+
+@(private)
+Asset_Paint :: struct { asset: ^Icon_Asset, tint: Maybe(theme.Color) }
+
+asset_icon :: proc(ctx: ^Build_Context($M), asset: ^Icon_Asset, size: f32, tint: Maybe(theme.Color) = nil) -> Widget(M) {
+	data := new(Asset_Paint,ctx.allocator)
+	data^ = {asset,tint}
+	paint :: proc(c: ^Canvas,r: core.Rect,t: ^theme.Theme,user: rawptr) {
+		a := cast(^Asset_Paint)user
+		paint_glyph(c,r,t,a.asset,a.tint.? or_else t.colors.ink)
+	}
+	return sized(custom_canvas(ctx,paint,data),core.fixed(size),core.fixed(size))
+}
+
+@(private)
+paint_control_icons :: proc(node: ^View_Node($M), ink: theme.Color) {
+	w,r,c := node.widget,node.layout.bounds,node.canvas
+	i,size := w.icons,font_size(node)
+	side := min(r.h,r.w,i.size if i.size>0 else 16)
+	y := r.y+(r.h-side)/2
+	if i.icon_only {
+		g := i.leading if i.leading != nil else i.trailing
+		paint_glyph(c,{r.x+(r.w-side)/2,y,side,side},node.colors,g,ink)
+		return
+	}
+	width := min(r.w, max(side, r.w-12),icon_content_width(i,c->text_width(w.label,size,w.face)))
+	x := r.x+(r.w-width)/2
+	if w.kind == .Menu_Item { x = r.x+min(6,(r.w-width)/2) }
+	right := x+width
+	if i.trailing != nil {
+		paint_glyph(c,{right-side,y,side,side},node.colors,i.trailing,ink)
+		right -= side+i.gap
+	}
+	if i.leading != nil && x+side <= right {
+		paint_glyph(c,{x,y,side,side},node.colors,i.leading,ink)
+		x += side+i.gap
+	}
+	if right>x {
+		c->text(w.label,x,r.y+(r.h-c->line_height(size,w.face))/2,size,ink,right-x,w.face)
+	}
+}

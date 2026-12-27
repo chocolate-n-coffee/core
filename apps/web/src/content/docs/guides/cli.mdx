@@ -57,3 +57,12 @@ my-app/
 ```
 
 Each generated project builds independently from its own directory using `moon run app:build` or `moon run app:run`.
+
+## Explore components through MCP
+
+Run `build/cnc mcp` as a local stdio server in the project directory.
+Use `list_components` to find a slug, then call `get_component_api` or
+`get_example` with `{"component":"textarea"}`. The Button, Icons, Typography
+and Textarea entries include guidance on sizing, color and font behavior.
+Rebuild the CLI when the embedded documentation or gallery changes.
+Only run preview tools in trusted projects because they execute project code.

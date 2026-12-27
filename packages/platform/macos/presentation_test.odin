@@ -1,6 +1,9 @@
 package cnc_ui
 
 import "core:testing"
+import app "cnc:application"
+import theme "cnc:cnc_theme"
+import core "cnc:cnc_core"
 
 @(test)
 draw_offscreen :: proc(t: ^testing.T) {
@@ -92,5 +95,45 @@ when #config(CNC_GPU_SMOKE,false) {
 			}})
 		testing.expect(t,ok && probe.snapshot && probe.metal)
 		testing.expect(t,cnc_test_pixels())
+	}
+}
+
+@(test)
+compact_controls_at_both_scales :: proc(t:^testing.T) {
+	c: Canvas
+	if !testing.expect(t,init_canvas(&c,nil)) { return }
+	defer destroy_canvas(&c)
+	port := desktop_canvas()
+	view :: proc(value:string,ctx:^app.Build_Context(int)) -> app.Widget(int) {
+		picker := app.button(ctx,"Label longer than available",1)
+		picker.icons = {leading=app.Icon.Add,trailing=app.Icon.Down,size=14,gap=5}
+		body := app.column(ctx,{
+			app.sized(app.styled(picker,.Heading),core.fixed(130),core.fixed(29)),
+			app.styled(app.text(ctx,"09:42"),.Metadata),
+			app.styled(app.text(ctx,"count := 42"),.Code),
+			app.styled(app.textarea(ctx,value,proc(_:string)->int{return 1},min_rows=1,max_rows=7),.Message),
+		})
+		body.box.justify = .End
+		return body
+	}
+	tokens := theme.LIGHT
+	tokens.styles[.Message] = {size=13,line_height=20}
+	tokens.styles[.Heading] = {size=15,line_height=22,weight=700}
+	tokens.styles[.Metadata] = {size=12,line_height=18}
+	tokens.styles[.Code] = {size=13,line_height=20,face=.Mono}
+	for scale in ([]f32{1,2}) {
+		session: app.Session(int)
+		app.init_session(&session,{}, {},port,{})
+		defer app.destroy_session(&session)
+		for value in ([]string{"a","漢🙂\n\n\n\n\n\n","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",""}) {
+			if !testing.expect(t,begin_canvas(&c,nil,160,260,scale,false)) { return }
+			bind_canvas(&session.canvas,&c)
+			app.draw_session(&session,value,view,tokens,{0,0,160,260})
+			field := session.frame.nodes[4].layout.bounds
+			testing.expect_value(t,field.y+field.h,f32(260))
+			testing.expect_value(t,field.h,f32(32 if len(value)<=1 else 152))
+			testing.expect_value(t,session.frame.nodes[1].layout.bounds.h,f32(29))
+			testing.expect(t,cnc_finish(c.handle))
+		}
 	}
 }

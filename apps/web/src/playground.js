@@ -95,6 +95,7 @@ async function legacy(root, samples) {
   const bridge={
     ...renderer(ctx,read),
     node:()=>false,
+    textarea_rows:()=>0, // Canvas uses the shared grapheme layout.
     edit(enabled) {
       editing=!!enabled;
       if (editing && document.activeElement===canvas) field.focus({preventScroll:true});

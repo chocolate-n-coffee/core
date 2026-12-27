@@ -248,13 +248,19 @@ void cnc_rect(CNCCanvas *c,float x,float y,float w,float h,float radius,float st
     cmd.stroke=stroke; cmd.color=rgba(color);
     [c.commands addObject:cmd];
 }
-void cnc_text(CNCCanvas *c,const void *bytes,long n,bool secondary,float size,float x,float y,float width,float height,float spacing,unsigned color,bool wrap,bool paint,float *w,float *h) {
+void cnc_text(CNCCanvas *c,const void *bytes,long n,int face,float size,float x,float y,float width,float height,float spacing,unsigned color,bool wrap,bool paint,float *w,float *h) {
     if(size<=0) return;
-    NSNumber *fontKey=@(secondary?-size:size);
+    NSArray *fontKey=@[@(face),@(size)];
     NSFont *font=[c.fonts objectForKey:fontKey];
     if(!font) {
-        NSFont *base=secondary?c.secondary:c.primary;
-        font=CFBridgingRelease(CTFontCreateCopyWithAttributes((__bridge CTFontRef)base,size,NULL,NULL));
+        if(face==2 || face==4) {
+            font=[NSFont monospacedSystemFontOfSize:size weight:face==4?NSFontWeightBold:NSFontWeightRegular];
+        } else if(face==3) {
+            font=[NSFont boldSystemFontOfSize:size];
+        } else {
+            NSFont *base=face==1?c.secondary:c.primary;
+            font=CFBridgingRelease(CTFontCreateCopyWithAttributes((__bridge CTFontRef)base,size,NULL,NULL));
+        }
         [c.fonts setObject:font forKey:fontKey];
     }
     CGFloat line=spacing>0?spacing:ceil(font.ascender-font.descender+font.leading);

@@ -1,4 +1,4 @@
-# Desktop APIs in CNC 0.0.33
+# Desktop APIs in CNC 0.0.35
 ## Unified macOS title bar
 
 Set `unified_titlebar = header` in `app.Application` to put CNC controls next
@@ -146,7 +146,7 @@ The live tool applies steps to the current window. Commands can trigger
 real application effects. Use trusted clients. Live reports include labels,
 source paths, focus, geometry, actor counts and timing. Recording stores
 the supplied steps, including any typed text, in a new private file. Keep
-secrets out of recordings. Plain `cnc mcp` offers isolated preview only.
+secrets out of recordings. Plain `cnc mcp` offers documentation and isolated previews.
 `click=LABEL` requires a unique actionable label. `id=NUMBER` targets a
 semantic ID. `cnc click LABEL` and `cnc type TEXT` send a single live step.
 
@@ -164,3 +164,41 @@ bundles, checks library paths and development flags, signs, archives,
 extracts, verifies again and writes a SHA-256 sidecar. Signatures are ad hoc
 unless CNC_SIGN_IDENTITY is set. Distribution through Apple and notarization
 are separate steps.
+
+## Assistant tools
+
+Start `cnc mcp` over stdio from a project root. A client that supports
+`mcpServers` can use this configuration with absolute paths substituted.
+
+```json
+{
+  "mcpServers": {
+    "cnc": {
+      "command": "/absolute/path/to/build/cnc",
+      "args": ["mcp"],
+      "cwd": "/absolute/path/to/project"
+    }
+  }
+}
+```
+
+The CLI embeds the gallery and two guides. Discovery works without compiling
+the app. Use a CLI built from the same source revision as the project.
+
+| Tool | Example arguments | Result |
+| --- | --- | --- |
+| `list_components` | `{"query":"sidebar"}` | Matching names, slugs, APIs and hints. Omit query for all entries. |
+| `get_component_api` | `{"component":"button"}` | Odin signature and source file |
+| `get_example` | `{"component":"button"}` | Workbench snippet that can reference local state and handlers |
+| `search_docs` | `{"query":"focus"}` | Up to ten matches from DESKTOP.md, COMPONENTS.md and gallery APIs |
+| `preview` | `{"steps":["click=Notes"]}` | Starter app state, semantic nodes, focus and timings |
+| `check_layout` | `{"steps":[]}` | Empty bounds or clipping, including possible intentional scrolling |
+| `check_accessibility` | `{}` | Missing labels and targets under 24 logical units on either axis |
+| `compare_screenshot` | `{"before":[],"after":["click=Notes"]}` | Exact PNG byte equality. Overwrites build/preview.png with the second capture. |
+
+Preview tools compile and execute project code on first use. Only use trusted
+projects. Restart after source edits. Each replay starts fresh. Both checks
+inspect enabled actionable nodes in the final frame and cannot establish
+accessibility compliance. Use deterministic inputs for screenshot comparisons.
+The optional `live` tool requires `cnc mcp --native` and a running
+`cnc dev --native` session. Live actions can change real application data.

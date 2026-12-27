@@ -4,7 +4,7 @@ import "core:math"
 import geometry "../layout"
 
 ID :: distinct u64
-Typeface :: enum { UI, Secondary }
+Typeface :: enum { UI, Secondary, Mono, Bold, Mono_Bold }
 Role :: enum { Button, Tab, Checkbox, Switch, Radio, Slider, Text_Field, Menu_Item, Divider }
 Zone :: enum { Chrome, Navigation, Content, Inspector }
 
