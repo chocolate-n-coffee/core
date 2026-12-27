@@ -20,6 +20,8 @@ Canvas :: struct {
 	scale: f32,
 	begin_paint: proc(^Canvas, ^core.Paint_Span, bool) -> bool,
 	end_paint: proc(^Canvas, ^core.Paint_Span),
+	begin_glass: proc(^Canvas, core.Rect, f32, theme.Color) -> bool,
+	end_glass: proc(^Canvas),
 }
 
 // A successful read transfers a string allocated with context.allocator.

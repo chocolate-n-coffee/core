@@ -14,6 +14,7 @@ padding :: application.padding
 sized :: application.sized
 expanded :: application.expanded
 surface :: application.surface
+glass :: application.glass
 theme_scope :: application.theme_scope
 theme_of :: application.theme_of
 text :: application.text

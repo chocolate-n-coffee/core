@@ -69,7 +69,8 @@ bool cnc_test_pixels(void) { return pixelsOK; }
     _layer.maximumDrawableCount=animated?3:2;
     _layer.frame=view.bounds; _layer.autoresizingMask=kCALayerWidthSizable|kCALayerHeightSizable;
     _source=[[CNCDrawableSource alloc] initWithLayer:_layer animated:animated];
-    [view.layer addSublayer:_layer];
+    // Keep the base canvas below native glass views.
+    [view.layer insertSublayer:_layer atIndex:0];
     return self;
 }
 -(BOOL)beginFrame:(CGSize)size scale:(CGFloat)scale {

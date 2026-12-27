@@ -126,6 +126,10 @@ sidebar_panel :: proc(ctx: ^Build_Context($M), original: Widget(M), s: ^Sidebar_
 	content := original
 	if g.collapsed { content = sidebar_rail(ctx,original.sidebar) }
 	content.sidebar = nil
+	if original.glass_radius != nil {
+		content.background = nil
+		content.glass_radius = nil
+	}
 	divider := Widget(M){}
 	if g.resizable && !s.animating {
 		divider = {kind=.Divider,key=SIDE_RESIZE,label="Resize sidebar",hint="Drag to resize · Double-click to reset",
@@ -138,7 +142,9 @@ sidebar_panel :: proc(ctx: ^Build_Context($M), original: Widget(M), s: ^Sidebar_
 		gutter: f32 = 8 if (original.sidebar.options.resizable.? or_else true) else 0
 		panel.box.width = core.fixed(g.expanded-gutter)
 	}
-	return surface(row(ctx,{panel,divider},align=.Stretch),ctx.theme.colors.sidebar)
+	result := surface(row(ctx,{panel,divider},align=.Stretch),ctx.theme.colors.sidebar)
+	if radius, ok := original.glass_radius.?; ok { return glass(ctx,result,radius) }
+	return result
 }
 
 @(private)

@@ -6,10 +6,21 @@ The theme switch applies to the whole gallery. Reset example restores the curren
 sample while keeping the search and theme. Back to records returns to the million-row demo.
 
 The [catalogue](../apps/workbench/examples.odin) covers 66 entries from the
-[shadcn/ui component index](https://ui.shadcn.com/docs/components) and 14 additional
+[shadcn/ui component index](https://ui.shadcn.com/docs/components) and 15 additional
 examples for CNC. Each snippet is extracted from the compiled example. Its local
 variables and handlers live in `sample_view` and [gallery.odin](../apps/workbench/gallery.odin).
 The CLI embeds the library in new projects. Gallery code stays in Workbench.
+
+## Floating controls
+
+Wrap a group with `app.glass(ctx, child, radius=16)` to opt into native
+Liquid Glass on macOS 26+. Other backends, offscreen previews and Reduce
+Transparency use the root background or the theme's elevated color. Only
+the root surface changes. Keep messages and code on their own surfaces.
+
+Import `"cnc:blocks/floating"` to use `floating.sidebar`, `floating.toolbar`
+and `floating.composer`. See **Components → Glass** for a stacked layout
+with a scrolling thread. The caller owns selection, draft and send actions.
 
 ## Components and blocks
 
@@ -174,6 +185,7 @@ panel. They do not automate the OS file and selection dialogs.
 | Dropdown Menu | `dropdown_menu` | Select an action from the menu. |
 | Empty | `empty_state` | Invite the user to create their first item. |
 | Field | `field` | Toggle the validation message with State B. |
+| Glass | `glass` | Float controls over scrolling content. |
 | Hover Card | `hover_card` | Hover or focus the trigger for a preview. |
 | Input | `text_field` | Enter text. Undo and redo use the platform shortcuts. |
 | Input Group | `input_group` | Compose an editable field with leading and trailing actions. |

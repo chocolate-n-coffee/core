@@ -2,6 +2,7 @@ package main
 
 import "core:fmt"
 import "core:strings"
+import "cnc:blocks/floating"
 import app "cnc:application"
 import core "cnc:cnc_core"
 import theme "cnc:cnc_theme"
@@ -40,6 +41,7 @@ samples := [?]Sample{
 	{"Empty", "Invite the user to create their first item.", 185},
 	{"Field", "Toggle the validation message with State B.", 0},
 	{"Hover Card", "Hover or focus the trigger for a preview.", 0},
+	{"Glass", "Switch rooms, scroll the thread and type a multiline reply. Hide the sidebar for more space.", 360},
 	{"Input", "Enter text. Undo and redo use the platform shortcuts.", 0},
 	{"Input Group", "Compose an editable field with leading and trailing actions.", 0},
 	{"Input OTP", "Type or paste up to six digits.", 0},
@@ -207,6 +209,33 @@ sample_view :: proc(ctx:^Context,s:Snapshot) -> Widget {
 	case "Hover Card":
 		return app.hover_card(ctx,app.button(ctx,"Team profile",check),app.card(ctx,
 			{detail}))
+	case "Glass":
+		room := choices[g.choice].label
+		thread := make([dynamic]Widget, ctx.allocator)
+		inset := f32(0) if g.checked else f32(162)
+		append(&thread, app.sized(app.text(ctx,""), core.grow(), core.fixed(56)))
+		if g.sent_len > 0 && g.sent_room == g.choice {
+			append(&thread, app.message(ctx,"You",string(g.sent[:g.sent_len]),"Now",true))
+		}
+		for i in 0..<4 {
+			append(&thread, app.message(ctx,room,"Can you review the draft?","09:40"),
+				app.message(ctx,"You","I'll check the latest changes.","09:42",true),
+				app.code_block(ctx,"save(\"notes\", draft)","notes.odin"))
+		}
+		append(&thread, app.sized(app.text(ctx,""), core.grow(), core.fixed(154)))
+		content := app.column(ctx,thread[:],8,{inset+12,0,12,0},.Stretch)
+		history := app.scroll_view(ctx,content,core.ID(40+g.choice))
+		bar := floating.toolbar(ctx,{
+			app.button(ctx,"Show rooms" if g.checked else "Hide rooms",check,variant=.Ghost),
+			app.sized(app.text(ctx,room),core.grow()),
+			app.select_control(ctx,"Room",choices[:],g.open,open,close),
+		})
+		reply := floating.composer(ctx,value,change_input,demo(.Send),45)
+		controls := app.column(ctx,{bar,app.expanded(app.text(ctx,"")),reply},align=.Stretch)
+		nav := floating.sidebar(ctx,"ROOMS",choices[:],44)
+		layer := app.row(ctx,{app.sized(nav,core.fixed(150)),app.expanded(controls)},12,.Stretch)
+		if g.checked { layer = controls }
+		return app.expanded(app.stack(ctx,{app.surface(history,p.canvas),app.padding(ctx,8,app.expanded(layer))}))
 	case "Input":
 		return app.text_field(ctx,value,change_input,"Type here")
 	case "Input Group":

@@ -154,7 +154,7 @@ multi-display transitions still need manual testing.
 
 ## Browser and WebGPU evaluation
 
-[Gallery checks](../tools/verify_web.cjs) exercise all 80 samples in both
+[Gallery checks](../tools/verify_web.cjs) exercise all 81 samples in both
 themes in the hybrid host and the original Canvas 2D host. They check
 visible content and representative interactions including text composition,
 OTP filtering, keyboard tabs, drag reorder, resizing, dialog focus, menus,

@@ -15,12 +15,14 @@ Gallery :: struct {
 	length: int,
 	input: [2048]byte,
 	used: int,
+	sent: [2048]byte,
+	sent_len, sent_room: int,
 	month,date: app.Date,
 	color: theme.Color,
 }
 
 Demo :: enum { Show, Back, Search, Select, Theme, Disable, Open, Close, Check, Input, Value, Choose, Variant,
-	Date, Month, Color, Swap, Sort, Native, File, Result, Reset }
+	Date, Month, Color, Swap, Sort, Native, File, Result, Send, Reset }
 
 demo :: proc(action: Demo, row := 0) -> Message { return {action=.Gallery, demo=action, row=row} }
 change_input :: proc(q:string) -> Message { return {action=.Gallery,demo=.Input,query=q} }
@@ -53,6 +55,9 @@ gallery_update :: proc(s:Snapshot,m:Message) -> (Snapshot,Maybe(int)) {
 	case .Check: g.checked,g.open = !g.checked,false
 	case .Value: g.value = m.ratio
 	case .Choose: g.choice,g.open = m.row,false
+	case .Send:
+		g.sent,g.sent_len,g.sent_room = g.input,g.used,g.choice
+		set_input(g,"")
 	case .Input: set_input(g,m.query)
 	case .Search:
 		n := min(len(m.query),len(g.search))

@@ -15,7 +15,7 @@ args = parser.parse_args()
 binary = args.binary.resolve()
 source = Path("apps/workbench/examples.odin").read_text()
 names = re.findall(r'^\s*\{"([^"]+)", "', source, re.M)
-assert len(names) == 80 and len(set(names)) == len(names)
+assert len(names) == 81 and len(set(names)) == len(names)
 hashes = {}
 
 
@@ -49,6 +49,10 @@ for name in ("Sheet", "Drawer", "Dialog"):
     assert "Done" not in capture(name, "click=Open", "escape")[0]
 assert capture("Input OTP", "click=Verification code", "type=a123456789")[1] == capture(
     "Input OTP", "click=Verification code", "type=123456")[1]
+sent, _ = capture("Glass", "click=Write a message", "type=Hello", "click=Send")
+assert "Hello" in sent and "Write a message" in sent and "Now" in sent
+assert "ROOMS" not in capture("Glass", "click=Hide rooms")[0]
+assert capture("Glass", "click=Room")[0].count("Team") == 2
 if args.compare:
     baseline = json.loads(args.compare.read_text())
     differences = [k for k in hashes.keys() | baseline.keys() if hashes.get(k) != baseline.get(k)]

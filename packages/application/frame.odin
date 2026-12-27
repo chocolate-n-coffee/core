@@ -15,6 +15,7 @@ View_Node :: struct($M: typeid) {
 	interactive: bool,
 	edit: ^Field_State,
 	parent: ^View_Node(M),
+	subtree_end: int,
 	cache: ^Node_Cache,
 }
 
@@ -216,6 +217,7 @@ build_node :: proc(frame: ^Frame($M), widget: Widget(M), inherited: ^theme.Theme
 		children[i] = &entry.layout
 	}
 	node.layout.children = children
+	node.subtree_end = len(frame.nodes)
 	return node
 }
 
@@ -317,7 +319,12 @@ measure_node :: proc($M: typeid) -> core.Measure_Box {
 paint_frame :: proc(frame: ^Frame($M), viewport: core.Rect, tokens: theme.Theme, interaction: core.Interaction) {
 	frame.canvas->clear_clip()
 	fill(frame.canvas, viewport, tokens.colors.canvas)
+	glass_end := -1
 	for node, index in frame.nodes {
+		if index == glass_end {
+			frame.canvas->end_glass()
+			glass_end = -1
+		}
 		if index == frame.overlay_start {
 			frame.canvas->clear_clip()
 			body := frame.shell.views[.Content]
@@ -329,6 +336,17 @@ paint_frame :: proc(frame: ^Frame($M), viewport: core.Rect, tokens: theme.Theme,
 		}
 		if node.layout.clip.w <= 0 || node.layout.clip.h <= 0 { continue }
 		frame.canvas->set_clip(node.layout.clip)
+		if radius, ok := node.widget.glass_radius.?; ok && glass_end < 0 {
+			r := node.layout.bounds
+			radius = min(radius, min(r.w, r.h)/2)
+			color := node.widget.background.? or_else node.colors.colors.elevated
+			if frame.canvas.begin_glass != nil && frame.canvas.end_glass != nil &&
+			   frame.canvas->begin_glass(r, radius, color) {
+				glass_end = node.subtree_end
+			} else {
+				frame.canvas->fill_rounded(r, radius, color)
+			}
+		}
 		if cache := node.cache; cache != nil && frame.canvas.begin_paint != nil && frame.canvas.end_paint != nil &&
 		   node.widget.paint == nil && node.widget.kind != .Text_Field && node.colors.painter == nil {
 			state := [3]bool{interaction.hovered == node.id, interaction.pressed == node.id, interaction.focused == node.id}
@@ -348,6 +366,7 @@ paint_frame :: proc(frame: ^Frame($M), viewport: core.Rect, tokens: theme.Theme,
 			paint_scrollbar(node)
 		}
 	}
+	if glass_end >= 0 { frame.canvas->end_glass() }
 	frame.canvas->clear_clip()
 	if node := frame.by_id[interaction.hovered]; node != nil && node.widget.hint != "" {
 		paint_tooltip(frame, node)
@@ -361,8 +380,10 @@ paint_node :: proc(node: ^View_Node($M), interaction: core.Interaction) {
 	canvas := node.canvas
 	tokens := node.colors
 	p := tokens.colors
-	if color, explicit := w.background.?; explicit { fill(canvas, r, color) }
-	else if w.kind == .Card { canvas->fill_rounded(r, tokens.radius.lg, p.elevated) }
+	if w.glass_radius == nil {
+		if color, explicit := w.background.?; explicit { fill(canvas, r, color) }
+		else if w.kind == .Card { canvas->fill_rounded(r, tokens.radius.lg, p.elevated) }
+	}
 	if w.paint != nil { w.paint(canvas, r, tokens, w.item_data) }
 	size := font_size(node)
 	ink := p.ink

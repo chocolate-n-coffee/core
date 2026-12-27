@@ -1,0 +1,38 @@
+---
+title: "Glass"
+description: "Float navigation, a toolbar and a message composer over scrolling content."
+---
+
+import Example from '../../../components/Example.astro';
+
+## Choose a surface
+
+Use `app.glass(ctx, child)` on a group of controls. The macOS 26+ host draws
+the group inside a native glass view. The web preview, screenshots, older
+systems and Reduce Transparency use the root background or the theme's
+elevated surface. Child surfaces such as messages and code stay opaque.
+
+```odin
+import "cnc:blocks/floating"
+
+nav := floating.sidebar(ctx, "ROOMS", rooms[:], 44)
+bar := floating.toolbar(ctx, {back, title, menu})
+reply := floating.composer(ctx, draft, change_input, send, 45)
+```
+
+Keep the draft and send action in your model. The composer grows to five
+explicit lines. Place the controls after the scroll view in a stack and
+leave room at both ends so the first and last messages can scroll into view.
+Pass the sidebar as scaffold navigation for collapse and resize support.
+
+## Preview
+
+<Example slug="glass" part="preview" />
+
+## Odin example
+
+<Example slug="glass" part="source" />
+
+## API
+
+<Example slug="glass" part="api" />

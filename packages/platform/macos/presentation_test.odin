@@ -17,8 +17,17 @@ draw_offscreen :: proc(t: ^testing.T) {
 
 when #config(CNC_GPU_SMOKE,false) {
 	foreign {
+		cnc_test_glass :: proc(canvas: rawptr) -> bool ---
 		cnc_test_pixels :: proc() -> bool ---
 		cnc_test_label_reuse :: proc(canvas: rawptr) -> bool ---
+	}
+
+	@(test)
+	glass_tracks_clip_overlay_and_removal :: proc(t: ^testing.T) {
+		canvas: Canvas
+		if !testing.expect(t,init_canvas(&canvas,nil)) { return }
+		defer destroy_canvas(&canvas)
+		testing.expect(t,cnc_test_glass(canvas.handle))
 	}
 
 	@(test)

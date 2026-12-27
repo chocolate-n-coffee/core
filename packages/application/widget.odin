@@ -57,6 +57,7 @@ Widget :: struct($M: typeid) {
 	source: string,
 	retention: ^Subtree_Cache,
 	surface_hint: Surface_Hint,
+	glass_radius: Maybe(f32),
 }
 
 @(private)
@@ -103,6 +104,14 @@ expanded :: proc(child: Widget($M), weight: f32 = 1) -> Widget(M) {
 surface :: proc(child: Widget($M), background: theme.Color) -> Widget(M) {
 	node := child
 	node.background = background
+	return node
+}
+
+// Replace the root surface only. Child surfaces and control identity stay intact.
+glass :: proc(ctx: ^Build_Context($M), child: Widget(M), radius: f32 = -1) -> Widget(M) {
+	node := child
+	node.glass_radius = ctx.theme.radius.lg if radius < 0 else radius
+	node.box.clip = true
 	return node
 }
 

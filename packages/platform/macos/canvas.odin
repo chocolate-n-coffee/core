@@ -1,5 +1,6 @@
 package cnc_ui
 
+import theme "cnc:cnc_theme"
 import app "cnc:application"
 import core "cnc:cnc_core"
 import NS "vendor:darwin/AppKit"
@@ -21,6 +22,8 @@ foreign {
 	cnc_rect :: proc(c: rawptr,x,y,w,h,radius,stroke: f32,color: u32) ---
 	cnc_text :: proc(c: rawptr,p: rawptr,n: int,secondary: bool,size,x,y,width,height,spacing: f32,
 		color: u32,wrap,paint: bool,w,h: ^f32) ---
+	cnc_begin_glass :: proc(c: rawptr,x,y,w,h,radius: f32,color: u32) -> bool ---
+	cnc_end_glass :: proc(c: rawptr) ---
 	cnc_count :: proc(c: rawptr) -> int ---
 	cnc_replay :: proc(c: rawptr,first,end: int) -> bool ---
 }
@@ -42,6 +45,10 @@ begin_canvas :: proc(c: ^Canvas, window: ^NS.Window, w,h,scale: f32, gpu: bool, 
 canvas_batch_count :: proc(c: ^Canvas) -> int { return cnc_count(c.handle) }
 bind_canvas :: proc(target: ^app.Canvas, canvas: ^Canvas) {
 	target.user,target.scale = canvas,canvas.scale
+	target.begin_glass = proc(port: ^app.Canvas, r: core.Rect, radius: f32, color: theme.Color) -> bool {
+		return cnc_begin_glass((cast(^Canvas)port.user).handle,r.x,r.y,r.w,r.h,radius,transmute(u32)color)
+	}
+	target.end_glass = proc(port: ^app.Canvas) { cnc_end_glass((cast(^Canvas)port.user).handle) }
 	target.begin_paint = proc(port: ^app.Canvas, span: ^core.Paint_Span, reuse: bool) -> bool {
 		c := cast(^Canvas)port.user
 		first := cnc_count(c.handle)

@@ -330,6 +330,17 @@
     "height": 144
   },
   {
+    "name": "Glass",
+    "slug": "glass",
+    "api": "glass",
+    "help": "Switch rooms, scroll the thread and type a multiline reply. Hide the sidebar for more space.",
+    "signature": "glass :: proc(ctx: ^Build_Context($M), child: Widget(M), radius: f32 = -1) -> Widget(M)",
+    "file": "packages/application/widget.odin",
+    "code": "room := choices[g.choice].label\nthread := make([dynamic]Widget, ctx.allocator)\ninset := f32(0) if g.checked else f32(162)\nappend(&thread, app.sized(app.text(ctx,\"\"), core.grow(), core.fixed(56)))\nif g.sent_len > 0 && g.sent_room == g.choice {\n\tappend(&thread, app.message(ctx,\"You\",string(g.sent[:g.sent_len]),\"Now\",true))\n}\nfor i in 0..<4 {\n\tappend(&thread, app.message(ctx,room,\"Can you review the draft?\",\"09:40\"),\n\t\tapp.message(ctx,\"You\",\"I'll check the latest changes.\",\"09:42\",true),\n\t\tapp.code_block(ctx,\"save(\\\"notes\\\", draft)\",\"notes.odin\"))\n}\nappend(&thread, app.sized(app.text(ctx,\"\"), core.grow(), core.fixed(154)))\ncontent := app.column(ctx,thread[:],8,{inset+12,0,12,0},.Stretch)\nhistory := app.scroll_view(ctx,content,core.ID(40+g.choice))\nbar := floating.toolbar(ctx,{\n\tapp.button(ctx,\"Show rooms\" if g.checked else \"Hide rooms\",check,variant=.Ghost),\n\tapp.sized(app.text(ctx,room),core.grow()),\n\tapp.select_control(ctx,\"Room\",choices[:],g.open,open,close),\n})\nreply := floating.composer(ctx,value,change_input,demo(.Send),45)\ncontrols := app.column(ctx,{bar,app.expanded(app.text(ctx,\"\")),reply},align=.Stretch)\nnav := floating.sidebar(ctx,\"ROOMS\",choices[:],44)\nlayer := app.row(ctx,{app.sized(nav,core.fixed(150)),app.expanded(controls)},12,.Stretch)\nif g.checked { layer = controls }\nreturn app.expanded(app.stack(ctx,{app.surface(history,p.canvas),app.padding(ctx,8,app.expanded(layer))}))",
+    "width": 810,
+    "height": 360
+  },
+  {
     "name": "Input",
     "slug": "input",
     "api": "text_field",

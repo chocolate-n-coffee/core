@@ -42,11 +42,52 @@
 }
 @end
 
+// The window's CNCView retains all input, first-responder and accessibility
+// responsibilities. These views only replay slices of the CNC display list.
+@interface CNCGlassSlice : NSObject
+@property NSRange range;
+@property CGRect rect,clip;
+@property CGFloat radius;
+@property(strong) NSColor *surface;
+@end
+@implementation CNCGlassSlice
+@end
+
+@interface CNCDisplayList : NSView
+@property(copy) NSArray<CNCPaint*> *commands;
+@property CGPoint origin;
+@end
+@implementation CNCDisplayList
+-(BOOL)isFlipped { return YES; }
+-(NSView*)hitTest:(NSPoint)p { return nil; }
+-(void)drawRect:(NSRect)dirty {
+    CGContextRef ctx=NSGraphicsContext.currentContext.CGContext;
+    CGContextSaveGState(ctx);
+    CGContextTranslateCTM(ctx,-_origin.x,-_origin.y);
+    for(CNCPaint *cmd in _commands) {
+        CGContextSaveGState(ctx);
+        CGContextClipToRect(ctx,cmd.clip);
+        [cmd draw];
+        CGContextRestoreGState(ctx);
+    }
+    CGContextRestoreGState(ctx);
+}
+@end
+
+@interface CNCGlassClip : NSView
+@end
+@implementation CNCGlassClip
+-(BOOL)isFlipped { return YES; }
+-(NSView*)hitTest:(NSPoint)p { return nil; }
+@end
+
 @interface CNCCanvas : NSObject
 @property(strong) NSFont *primary,*secondary;
 @property(strong) NSCache *metrics,*fonts,*styles;
 @property(strong) NSArray<CNCPaint*> *previous;
 @property(strong) NSMutableArray<CNCPaint*> *commands;
+@property(strong) NSMutableArray<CNCGlassSlice*> *slices;
+@property(strong) NSMutableArray<NSView*> *planes;
 @property(weak) NSWindow *window;
 @property(strong) CNCMetal *metal;
 @property(strong) NSBitmapImageRep *snapshot;
@@ -82,6 +123,7 @@ int cnc_begin(CNCCanvas *c,NSWindow *win,float w,float h,float scale,bool gpu,bo
     if(gpu && win && !c.metal) c.metal=[[CNCMetal alloc] initWithView:win.contentView animated:animated];
     // Pending requests must not advance retained paint history.
     if(c.metal && ![c.metal beginFrame:c.size scale:scale]) return 2;
+    [c.slices removeAllObjects];
     c.previous=c.commands; c.commands=[NSMutableArray new];
     return c.metal?1:0;
 }
@@ -98,6 +140,105 @@ void cnc_clip(CNCCanvas *c,float x,float y,float w,float h) {
 static NSColor *rgba(unsigned v) {
     return [NSColor colorWithSRGBRed:(v&255)/255. green:((v>>8)&255)/255. blue:((v>>16)&255)/255. alpha:(v>>24)/255.];
 }
+bool cnc_begin_glass(CNCCanvas *c,float x,float y,float w,float h,float radius,unsigned color) {
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 260000
+    if(@available(macOS 26.0,*)) {
+        if(!c.window || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceTransparency) return false;
+        CNCGlassSlice *slice=[CNCGlassSlice new];
+        slice.range=NSMakeRange(c.commands.count,0);
+        slice.rect=CGRectMake(x,y,w,h);
+        slice.clip=CGRectIntersection(c.clip,slice.rect);
+        slice.radius=radius;
+        slice.surface=rgba(color);
+        if(!c.slices) c.slices=[NSMutableArray new];
+        [c.slices addObject:slice];
+        return true;
+    }
+#endif
+    return false;
+}
+void cnc_end_glass(CNCCanvas *c) {
+    CNCGlassSlice *slice=c.slices.lastObject;
+    NSUInteger start=slice.range.location;
+    slice.range=NSMakeRange(start,c.commands.count-start);
+}
+
+static void trimPlanes(CNCCanvas *c,NSUInteger used) {
+    while(c.planes.count>used) {
+        [c.planes.lastObject removeFromSuperview];
+        [c.planes removeLastObject];
+    }
+}
+
+// Reuse views by paint order. A plain run after a material (e.g. a menu)
+// must be above it, even when the base canvas is a Metal drawable.
+static NSArray *compositeGlass(CNCCanvas *c) {
+    if(!c.slices.count) {
+        if(c.planes.count) trimPlanes(c,0);
+        return c.commands;
+    }
+    NSView *root=c.window.contentView;
+    if(!c.planes) c.planes=[NSMutableArray new];
+    NSUInteger used=0;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 260000
+    if(@available(macOS 26.0,*)) {
+        NSUInteger cursor=c.slices.firstObject.range.location;
+        for(NSUInteger i=0; i<=c.slices.count; i++) {
+            CNCGlassSlice *slice=i<c.slices.count?c.slices[i]:nil;
+            NSUInteger next=slice?slice.range.location:c.commands.count;
+            if(next>cursor) {
+                if(used<c.planes.count && ![c.planes[used] isKindOfClass:CNCDisplayList.class]) {
+                    trimPlanes(c,used);
+                }
+                if(used==c.planes.count) {
+                    CNCDisplayList *overlay=[CNCDisplayList new];
+                    [root addSubview:overlay];
+                    [c.planes addObject:overlay];
+                }
+                CNCDisplayList *overlay=(id)c.planes[used++];
+                overlay.frame=root.bounds;
+                overlay.commands=[c.commands subarrayWithRange:NSMakeRange(cursor,next-cursor)];
+                overlay.needsDisplay=YES;
+            }
+            if(!slice) break;
+            if(used<c.planes.count && ![c.planes[used] isKindOfClass:CNCGlassClip.class]) {
+                trimPlanes(c,used);
+            }
+            if(used==c.planes.count) {
+                CNCGlassClip *clip=[CNCGlassClip new];
+                clip.wantsLayer=YES;
+                clip.layer.masksToBounds=YES;
+                NSGlassEffectView *glass=[NSGlassEffectView new];
+                glass.contentView=[CNCDisplayList new];
+                [clip addSubview:glass];
+                [root addSubview:clip];
+                [c.planes addObject:clip];
+            }
+            CNCGlassClip *clip=(id)c.planes[used++];
+            CGRect frame=slice.clip;
+            if(!root.isFlipped) frame.origin.y=NSHeight(root.bounds)-CGRectGetMaxY(frame);
+            clip.frame=frame;
+            NSGlassEffectView *glass=(id)clip.subviews.firstObject;
+            glass.frame=CGRectOffset(slice.rect,-slice.clip.origin.x,-slice.clip.origin.y);
+            glass.cornerRadius=slice.radius;
+            glass.appearance=[NSAppearance appearanceNamed:slice.surface.brightnessComponent<0.5?
+                NSAppearanceNameDarkAqua:NSAppearanceNameAqua];
+            glass.tintColor=[slice.surface colorWithAlphaComponent:0.22];
+            CNCDisplayList *content=glass.contentView;
+            content.origin=slice.rect.origin;
+            content.commands=[c.commands subarrayWithRange:slice.range];
+            content.needsDisplay=YES;
+            cursor=NSMaxRange(slice.range);
+        }
+    }
+#endif
+    trimPlanes(c,used);
+    [CATransaction commit];
+    return [c.commands subarrayWithRange:NSMakeRange(0,c.slices.firstObject.range.location)];
+}
+
 void cnc_rect(CNCCanvas *c,float x,float y,float w,float h,float radius,float stroke,unsigned color) {
     if(w<=0 || h<=0 || !(color>>24)) return;
     CGRect r=CGRectMake(x,y,w,h);
@@ -166,8 +307,9 @@ void cnc_text(CNCCanvas *c,const void *bytes,long n,bool secondary,float size,fl
 bool cnc_finish(CNCCanvas *c) {
     @autoreleasepool {
         c.previous=nil;
+        NSArray *base=compositeGlass(c);
         if(c.metal) {
-            BOOL ok=[c.metal present:c.commands size:c.size scale:c.scale];
+            BOOL ok=[c.metal present:base size:c.size scale:c.scale];
             if(ok) c.snapshot=nil;
             return ok;
         }
@@ -179,7 +321,7 @@ bool cnc_finish(CNCCanvas *c) {
         NSGraphicsContext.currentContext=[NSGraphicsContext graphicsContextWithCGContext:ctx.CGContext flipped:YES];
         CGContextTranslateCTM(ctx.CGContext,0,h);
         CGContextScaleCTM(ctx.CGContext,c.scale,-c.scale);
-        for(CNCPaint *cmd in c.commands) {
+        for(CNCPaint *cmd in base) {
             CGContextSaveGState(ctx.CGContext);
             CGContextClipToRect(ctx.CGContext,cmd.clip);
             [cmd draw];
@@ -200,6 +342,41 @@ bool cnc_png(CNCCanvas *c,const char *path) {
 }
 
 #ifdef CNC_GPU_SMOKE
+bool cnc_test_glass(CNCCanvas *c) {
+    if(cnc_begin_glass(c,0,0,50,30,8,0xffffffff)) return false;
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 260000
+    if(@available(macOS 26.0,*)) {
+        [NSApplication sharedApplication];
+        NSWindow *window=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,320,160)
+            styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+        window.contentView.wantsLayer=YES;
+        cnc_begin(c,window,320,160,1,false,false);
+        cnc_rect(c,0,0,320,160,0,0,0xffffffff);
+        cnc_clip(c,20,10,100,80);
+        bool active=cnc_begin_glass(c,10,10,110,50,12,0xffffffff);
+        if(NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceTransparency) return !active;
+        if(!active) return false;
+        cnc_rect(c,30,20,60,30,4,0,0xff0000ff);
+        cnc_end_glass(c);
+        cnc_rect(c,50,30,40,20,0,0,0xffeeeeee);
+        if(!cnc_finish(c) || c.planes.count!=2) return false;
+        NSView *clip=c.planes.firstObject;
+        NSGlassEffectView *glass=(id)clip.subviews.firstObject;
+        CNCDisplayList *controls=glass.contentView;
+        CNCDisplayList *overlay=(id)c.planes.lastObject;
+        if(controls.commands.count!=1 || overlay.commands.count!=1 || glass.cornerRadius!=12 ||
+           clip.frame.size.width!=100 || glass.frame.origin.x!=-10 || [clip hitTest:NSMakePoint(25,25)]) return false;
+        cnc_begin(c,window,320,160,1,false,false);
+        if(!cnc_begin_glass(c,12,16,140,74,12,0xffffffff)) return false;
+        cnc_end_glass(c);
+        if(!cnc_finish(c) || c.planes.firstObject!=clip || c.planes.count!=1 || glass.frame.size.height!=74) return false;
+        cnc_begin(c,window,320,160,1,false,false);
+        return cnc_finish(c) && !clip.superview && !c.planes.count;
+    }
+#endif
+    return true;
+}
+
 // Exercise real command keys, including fractional bounds and backing scale.
 bool cnc_test_label_reuse(CNCCanvas *c) {
     CNCLabelCache *cache=[[CNCLabelCache alloc] initWithDevice:MTLCreateSystemDefaultDevice()];

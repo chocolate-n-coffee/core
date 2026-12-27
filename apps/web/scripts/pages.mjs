@@ -2,7 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import samples from '../src/gallery.json' with { type: 'json' };
 for (const {name,slug,help} of samples) {
-  if (['button','tabs','sidebar'].includes(slug)) continue;
+  if (['button','tabs','sidebar','glass'].includes(slug)) continue;
   writeFileSync(new URL('../src/content/docs/components/'+slug+'.mdx',import.meta.url), `---
 title: ${JSON.stringify(name)}
 description: ${JSON.stringify(help)}

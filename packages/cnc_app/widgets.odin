@@ -14,6 +14,7 @@ padding :: components.padding
 sized :: components.sized
 expanded :: components.expanded
 surface :: components.surface
+glass :: components.glass
 theme_scope :: components.theme_scope
 theme_of :: components.theme_of
 text :: components.text

@@ -24,7 +24,7 @@ build/cnc doctor
 build/cnc dev
 ```
 
-Run `moon run workbench:run` and open **Components** to browse [80 live examples](docs/COMPONENTS.md),
+Run `moon run workbench:run` and open **Components** to browse [81 live examples](docs/COMPONENTS.md),
 switch themes and inspect the Odin source. For the [documentation website](apps/web/README.md),
 run `moon run web:dev` after installing the web dependencies.
 
@@ -35,6 +35,28 @@ builds. A source change restarts the app and resets its state.
 
 See the [phase report](docs/ROADMAP.md) and [macOS guide](apps/web/src/content/docs/guides/macos.mdx).
 Other platform backends remain in the source tree and are outside this preview.
+
+## Try Liquid Glass
+
+Open **Workbench → Components → Glass** to switch rooms, scroll through
+messages and type a multiline reply. The sidebar, toolbar and composer
+float over the thread. Messages and code keep their own backgrounds.
+
+Wrap a group of controls with `app.glass` to opt in. For example, this
+toolbar uses the current theme's corner radius.
+
+```odin
+bar := app.glass(ctx, app.toolbar(ctx, {back, title, menu}))
+```
+
+For ready-made layouts, import `"cnc:blocks/floating"` and use
+[`floating.sidebar`, `floating.toolbar` or `floating.composer`](packages/blocks/floating/floating.odin).
+The [Workbench example](apps/workbench/examples.odin) shows how to layer them
+over a scroll view and handle selection, edits and send actions.
+
+Native Liquid Glass requires macOS 26 or later and a build with the macOS
+26 SDK or newer. With Reduce Transparency enabled, on older systems, on
+the web and in offscreen previews, CNC uses a solid theme surface.
 
 ## Astro components
 
