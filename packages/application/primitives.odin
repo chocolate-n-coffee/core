@@ -217,6 +217,57 @@ icon_content_width :: proc(i: Control_Icons, label: f32) -> f32 {
 	return label + f32(count)*(size+i.gap)
 }
 
+// Integrate the source area under one device pixel. Transparent pixels outside
+// the asset contribute zero, including at fractional icon origins.
+@(private)
+asset_sample :: proc(pixels: []theme.Color, n: int, x,y,width,height: f64, mask: bool, ink: theme.Color) -> theme.Color {
+	// Scale both grids by n so integer device bounds stay exact at half-alpha ties.
+	side := f64(n)
+	red, green, blue, alpha: f64
+	for sy in max(0,int(math.floor(y/height)))..<min(n,int(math.ceil((y+side)/height))) {
+		h := min(y+side,f64(sy+1)*height)-max(y,f64(sy)*height)
+		for sx in max(0,int(math.floor(x/width)))..<min(n,int(math.ceil((x+side)/width))) {
+			w := min(x+side,f64(sx+1)*width)-max(x,f64(sx)*width)
+			p := pixels[sy*n+sx]
+			a := w*h*f64(p.a)
+			alpha += a
+			if !mask {
+				red += a*f64(p.r)
+				green += a*f64(p.g)
+				blue += a*f64(p.b)
+			}
+		}
+	}
+	if alpha <= 0 { return {} }
+	coverage := alpha/(side*side)
+	if mask { return {ink.r,ink.g,ink.b,u8(math.round(coverage*f64(ink.a)/255))} }
+	return {u8(math.round(red/alpha)),u8(math.round(green/alpha)),u8(math.round(blue/alpha)),u8(math.round(coverage))}
+}
+
+@(private)
+paint_filtered_asset :: proc(c: ^Canvas, r: core.Rect, pixels: []theme.Color, n: int, mask: bool, ink: theme.Color) {
+	scale := max(1,c.scale)
+	left, top := f64(r.x)*f64(scale), f64(r.y)*f64(scale)
+	width, height := f64(r.w)*f64(scale), f64(r.h)*f64(scale)
+	side := f64(n)
+	first, end := int(math.floor(left)), int(math.ceil(left+width))
+	for y in int(math.floor(top))..<int(math.ceil(top+height)) {
+		start := first
+		run: theme.Color
+		for x in first..=end {
+			color: theme.Color
+			if x < end {
+				color = asset_sample(pixels,n,(f64(x)-left)*side,(f64(y)-top)*side,width,height,mask,ink)
+			}
+			if color == run { continue }
+			if run.a != 0 {
+				c->fill({f32(start)/scale,f32(y)/scale,f32(x-start)/scale,1/scale},run)
+			}
+			start, run = x, color
+		}
+	}
+}
+
 @(private)
 paint_glyph :: proc(c: ^Canvas, r: core.Rect, t: ^theme.Theme, glyph: Glyph, ink: theme.Color) {
 	switch g in glyph {
@@ -227,7 +278,11 @@ paint_glyph :: proc(c: ^Canvas, r: core.Rect, t: ^theme.Theme, glyph: Glyph, ink
 		if g == nil || g.side <= 0 { return }
 		n, pixels := g.side, g.pixels
 		if c.scale > 1 && len(g.retina) > 0 { n, pixels = n*2, g.retina }
-		if len(pixels) != n*n { return }
+		if len(pixels) != n*n || r.w <= 0 || r.h <= 0 { return }
+		if min(r.w,r.h) < f32(g.side) || min(r.w,r.h)*max(1,c.scale) < f32(n) {
+			paint_filtered_asset(c,r,pixels,n,g.mask,ink)
+			return
+		}
 		for y in 0..<n {
 			for x := 0; x < n; {
 				color := pixels[y*n+x]

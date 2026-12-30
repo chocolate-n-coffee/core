@@ -213,3 +213,66 @@ asset_scale_tint_and_fractional_bounds :: proc(t:^testing.T) {
 		testing.expect_value(t,record.color,theme.Color{9,8,7,64})
 	}
 }
+
+@(test)
+asset_downscale_preserves_arrow_coverage :: proc(t:^testing.T) {
+	tokens := theme.LIGHT
+	pixels: [16*16]theme.Color
+	for row in ([]int{3,12}) {
+		pixels[row*16+6].a = 22
+		pixels[row*16+7].a = 84
+	}
+	for row in ([]int{7,8}) {
+		for x in 4..<13 { pixels[row*16+x].a = 128 }
+	}
+	asset := Icon_Asset{side=16,pixels=pixels[:],mask=true}
+	Record :: struct { alpha: [30][30]u8, aligned: bool }
+	for scale in ([]f32{1,2}) {
+		for shift in ([]f32{0,0.25,-0.25}) {
+			record := Record{aligned=true}
+			c := Canvas{scale=scale,user=&record,fill=proc(c:^Canvas,r:core.Rect,color:theme.Color) {
+				out := cast(^Record)c.user
+				x,y := (r.x-10)*c.scale,(r.y-31)*c.scale
+				w := r.w*c.scale
+				if x!=f32(int(x)) || y!=f32(int(y)) || w!=f32(int(w)) || r.h*c.scale!=1 {
+					out.aligned = false
+					return
+				}
+				for i in 0..<int(w) { out.alpha[int(y)+1][int(x)+1+i] = color.a }
+			}}
+			paint_glyph(&c,{10,31+shift/scale,14,14},&tokens,&asset,{9,8,7,255})
+			testing.expect(t,record.aligned)
+			total := 0
+			for row,y in record.alpha {
+				for a,x in row {
+					total += int(a)
+					if shift==0 && y<=int(14*scale)+1 {
+						testing.expect_value(t,a,record.alpha[int(14*scale)+1-y][x])
+					}
+				}
+			}
+			expected := f32(2*(22+84+9*128))*0.875*0.875*scale*scale
+			testing.expect(t,abs(f32(total)-expected)<0.01*expected)
+			if scale==1 && shift==0 {
+				testing.expect_value(t,record.alpha[3][7],u8(29))
+				testing.expect_value(t,record.alpha[7][9],u8(112))
+			}
+		}
+	}
+}
+
+@(test)
+asset_downscale_filters_retina_in_premultiplied_color :: proc(t:^testing.T) {
+	pixels: [4]theme.Color
+	retina: [16]theme.Color
+	retina[0] = {255,0,0,0}
+	retina[1] = {0,0,255,128}
+	asset := Icon_Asset{2,pixels[:],retina[:],false}
+	tokens := theme.LIGHT
+	result: theme.Color
+	c := Canvas{scale=2,user=&result,fill=proc(c:^Canvas,r:core.Rect,color:theme.Color) {
+		(cast(^theme.Color)c.user)^ = color
+	}}
+	paint_glyph(&c,{0,0,1,1},&tokens,&asset,tokens.colors.ink)
+	testing.expect_value(t,result,theme.Color{0,0,255,32})
+}
