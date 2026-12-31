@@ -13,6 +13,7 @@ systems and Reduce Transparency use the root background or the theme's
 elevated surface. Child surfaces such as messages and code stay opaque.
 
 ```odin
+// Run cnc add blocks in the project first.
 import "cnc:blocks/floating"
 
 nav := floating.sidebar(ctx, "ROOMS", rooms[:], 44)

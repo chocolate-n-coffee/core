@@ -24,6 +24,10 @@ Application :: struct($S, $M, $C: typeid) {
 	minimum: core.Size,
 	width, height: i32,
 	initial: S,
+	// Optional web hash routing. Decode must not retain the borrowed URL.
+	route: proc(string) -> (M, bool),
+	location: proc(S) -> string,
+	replace_history: proc(M) -> bool,
 	update: proc(S, M) -> (S, Maybe(C)),
 	view: proc(S, ^Build_Context(M)) -> Widget(M),
 	unified_titlebar: proc(S, ^Build_Context(M)) -> Widget(M),

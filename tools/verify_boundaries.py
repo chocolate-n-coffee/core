@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 
 packages = Path(__file__).resolve().parents[1] / "packages"
-portable = {"domain", "application", "cnc_core", "cnc_theme", "cnc_state"}
+portable = {"domain", "application", "cnc_core", "cnc_theme", "cnc_state", "cnc_router"}
 imports = re.compile(r'^\s*import\s+(?:\w+\s+)?["`]([^"`]+)["`]')
 errors = []
 

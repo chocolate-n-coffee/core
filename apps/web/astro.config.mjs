@@ -66,6 +66,7 @@ export default defineConfig({
             { label: 'Installation', slug: 'getting-started/installation' },
             { label: 'Web with Astro', slug: 'guides/astro' },
             { label: 'Quickstart', slug: 'getting-started/quickstart' },
+            { label: 'Upgrade CNC', slug: 'getting-started/upgrading' },
           ],
         },
         {
@@ -74,6 +75,7 @@ export default defineConfig({
           items: [
             { label: 'Overview', slug: 'architecture/overview' },
             { label: 'State Runtime', slug: 'architecture/state-runtime' },
+            { label: 'Typed Routing', slug: 'architecture/routing' },
             { label: 'Theming & Backends', slug: 'architecture/theming-and-backends' },
           ],
         },

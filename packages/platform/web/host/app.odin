@@ -16,6 +16,10 @@ Application :: struct($S, $M, $C: typeid) {
 	mode: theme.Mode,
 	preset: core.Preset,
 	initial: S,
+	// Optional web hash routing. Decode must not retain the borrowed URL.
+	route: proc(string) -> (M, bool),
+	location: proc(S) -> string,
+	replace_history: proc(M) -> bool,
 	update: proc(S, M) -> (S, Maybe(C)),
 	view: proc(S, ^Build_Context(M)) -> Widget(M),
 	reload_valid: proc(S) -> bool,
@@ -33,8 +37,27 @@ foreign import bridge "cnc"
 @(default_calling_convention="c")
 foreign bridge {
 	configure :: proc(title: cstring, dark: bool) ---
+	write_location :: proc(data: [^]u8, size: int, replace: bool) ---
 	system_dark :: proc() -> bool ---
 	reduced_motion :: proc() -> bool ---
+}
+
+read_location: proc(string)
+restoring: bool
+
+@(export)
+routing_enabled :: proc "c" () -> bool {
+	return read_location != nil
+}
+
+@(export)
+navigate :: proc "c" (n: int) {
+	context = runtime.default_context()
+	defer free_all(context.temp_allocator)
+	if owner == nil || read_location == nil || n < 0 || n > len(browser.buffer) { return }
+	restoring = true
+	defer restoring = false
+	read_location(string(browser.buffer[:n]))
 }
 
 owner: rawptr
@@ -56,6 +79,22 @@ run :: proc(spec: Application($S,$M,$C)) -> bool {
 	h.spec = spec
 	configure(spec.title,spec.mode == .Dark || (spec.mode == .System && system_dark()))
 	ref := state.start(&h.rt,&h.actor,spec.initial,{transition=spec.update})
+	if spec.route != nil && spec.location != nil {
+		read_location = proc(url: string) {
+			host := cast(^Host(S,M,C))owner
+			if msg, ok := host.spec.route(url); ok { state.send(host.actor.ref, msg) }
+			path := host.spec.location(host.actor.snapshot)
+			write_location(raw_data(path), len(path), true)
+		}
+		state.subscribe(&h.actor, proc(user: rawptr, msg: M, before, after: S) {
+			if restoring { return }
+			spec := &(cast(^Host(S,M,C))user).spec
+			path := spec.location(after)
+			if path != spec.location(before) {
+				write_location(raw_data(path), len(path), spec.replace_history != nil && spec.replace_history(msg))
+			}
+		}, h)
+	}
 	app.init_session(&h.session,ref,spec.preset,browser.canvas(),browser.services())
 	paint = proc(w,h,scale: f32,ms: u32) -> bool {
 		host := cast(^Host(S,M,C))owner

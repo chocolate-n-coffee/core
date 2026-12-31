@@ -8,6 +8,8 @@ import ActorDemo from '../../../components/ActorDemo.astro';
 
 `packages/cnc_state` implements a lightweight, type-safe actor runtime modeled after XState. State machines never perform side effects inside `transition`—instead, a transition returns `(next_snapshot, Maybe(Command))`, and `Machine.execute` runs the command separately.
 
+The [typed router](/architecture/routing/) uses the same actor. A navigation message updates a stack in the snapshot.
+
 <ComponentPreview title="Actor Lifecycle & Stale Ref Guard" badge="packages/cnc_state/actor.odin">
   <ActorDemo slot="preview" />
   <div slot="code">

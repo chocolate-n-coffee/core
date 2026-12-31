@@ -14,15 +14,20 @@ directories := [?]string{
 	".moon", "apps", "apps/app", "apps/app/workspace", "build", "packages",
 	"packages/domain", "packages/domain/layout", "packages/domain/interaction",
 	"packages/domain/sum_tree", "packages/domain/navigation", "packages/domain/text_editing", "packages/application",
-	"packages/components", "packages/blocks", "packages/blocks/floating", "packages/blocks/sidebars", "packages/blocks/headers",
+	"packages/components",
 	"packages/cnc_app", "packages/cnc_core", "packages/cnc_state", "packages/cnc_theme",
 	"packages/cnc_ui", "packages/cnc_ui/assets", "packages/platform", "packages/platform/macos",
 	"packages/platform/macos/desktop", "packages/platform/sdl", "packages/platform/linux", "packages/platform/windows",
 }
 
-chart_files := [?]Template_File{
-	{"component.json", #load("../../packages/charts/component.json")},
-	{"meter.odin", #load("../../packages/charts/meter.odin")},
+optional_files := [?]Template_File{
+	{"packages/blocks/floating/floating.odin", #load("../../packages/blocks/floating/floating.odin")},
+	{"packages/blocks/headers/workspace.odin", #load("../../packages/blocks/headers/workspace.odin")},
+	{"packages/blocks/sidebars/searchable.odin", #load("../../packages/blocks/sidebars/searchable.odin")},
+	{"packages/cnc_router/router.odin", #load("../../packages/cnc_router/router.odin")},
+	{"packages/cnc_router/location.odin", #load("../../packages/cnc_router/location.odin")},
+	{"packages/charts/component.json", #load("../../packages/charts/component.json")},
+	{"packages/charts/meter.odin", #load("../../packages/charts/meter.odin")},
 }
 
 web_files := [?]Template_File{
@@ -81,9 +86,6 @@ files := [?]Template_File{
 	{"packages/application/retained.odin", #load("../../packages/application/retained.odin")},
 	{"packages/application/session.odin", #load("../../packages/application/session.odin")},
 	{"packages/components/widgets.odin", #load("../../packages/components/widgets.odin")},
-	{"packages/blocks/floating/floating.odin", #load("../../packages/blocks/floating/floating.odin")},
-	{"packages/blocks/headers/workspace.odin", #load("../../packages/blocks/headers/workspace.odin")},
-	{"packages/blocks/sidebars/searchable.odin", #load("../../packages/blocks/sidebars/searchable.odin")},
 	{"packages/application/sidebar.odin", #load("../../packages/application/sidebar.odin")},
 	{"packages/domain/layout/sidebar.odin", #load("../../packages/domain/layout/sidebar.odin")},
 	{"packages/application/text_field.odin", #load("../../packages/application/text_field.odin")},
@@ -147,8 +149,22 @@ files := [?]Template_File{
 	{"README.md", #load("templates/README.md")},
 }
 
-VERSION :: "0.0.36"
-USAGE :: "Usage: cnc create [project-name] | add charts | add --path DIRECTORY | platform add web|macos|linux|windows | doctor | build [--target web|macos|linux|windows] | dev [--native] [--target web|macos|linux|windows] | live | profile | click | type | record | replay | test | inspect | screenshot | bench | mcp | release | bundle [--app NAME]"
+VERSION :: "0.0.38"
+USAGE :: "Usage: cnc upgrade [VERSION] [--check|--dry-run] [--offline] [--app NAME] [--from-cli PATH] | self-update [VERSION] | create [project-name] | add|update|remove router|charts|blocks | packages | install | add --path DIRECTORY | platform add web|macos|linux|windows | doctor | build [--target web|macos|linux|windows] | dev [--native] [--target web|macos|linux|windows] | live | profile | click | type | record | replay | test | inspect | screenshot | bench | mcp | release | bundle [--app NAME]"
+
+upgrade_command :: proc(args: []string) -> int {
+	exe, err := os.get_executable_path(context.temp_allocator)
+	if err != nil { fmt.eprintln(os.error_string(err)); return 1 }
+	command := make([dynamic]string, 0, len(args)+6, context.temp_allocator)
+	append(&command, "python3", "-c", #load("upgrade.py", string), VERSION, exe, #load("legacy.json", string))
+	append(&command, ..args)
+	switch args[0] {
+	case "packages", "install", "add", "update", "remove":
+		for file in optional_files { append(&command, file.path, string(file.contents)) }
+		append(&command, fmt.tprintf("%d", len(optional_files)))
+	}
+	return execute(command[:])
+}
 
 main :: proc() {
 	os.exit(run(os.args[1:]))
@@ -160,14 +176,16 @@ run :: proc(args: []string) -> int {
 		return 0
 	}
 	if args[0] == "--version" { fmt.println(VERSION); return 0 }
-	if args[0] == "add" && (len(args)<2 || args[1]!="--path") {
-		if len(args) != 2 || args[1] != "charts" || !os.exists("packages/application/surface.odin") {
-			fmt.eprintln("Usage: cnc add charts in a CNC project with platform contract v1")
-			return 2
-		}
-		if os.exists("packages/charts/meter.odin") { return 0 }
-		if !install("packages/charts",nil,chart_files[:]) { return 1 }
+	switch args[0] {
+	case "upgrade", "self-update", "framework-archive":
+		return upgrade_command(args)
+	case "_starter":
+		if len(args) != 2 || !valid_name(args[1]) || !create(args[1]) { return 1 }
 		return 0
+	}
+	if args[0] == "packages" || args[0] == "install" || args[0] == "update" || args[0] == "remove" ||
+	   (args[0] == "add" && (len(args) < 2 || args[1] != "--path")) {
+		return upgrade_command(args)
 	}
 	if args[0] == "platform" {
 		if len(args) != 3 || args[1] != "add" || (args[2] != "web" && args[2] != "macos" && args[2] != "linux" && args[2] != "windows") {
@@ -182,6 +200,9 @@ run :: proc(args: []string) -> int {
 		if os.exists(root) {
 			fmt.eprintln("cnc: platform directory exists, leaving it unchanged:", root)
 			return 1 if !os.exists(strings.concatenate({root,"/platform.json"},context.temp_allocator)) else 0
+		}
+		if os.exists("cnc.toml") || os.exists("cnc.lock") {
+			return upgrade_command([]string{"platform", root})
 		}
 		selected := make([dynamic]Template_File,0,16,context.temp_allocator)
 		source := web_files[:] if args[2]=="web" else files[:]
@@ -204,13 +225,12 @@ run :: proc(args: []string) -> int {
 		if args[0] == "mcp" {
 			append(&command, #load("../storybook/workspace/main.odin", string))
 			append(&command, #load("../web/src/gallery.json", string),
-			       #load("../../docs/DESKTOP.md", string), #load("../../docs/COMPONENTS.md", string))
+			       #load("../../docs/DESKTOP.md", string), #load("../../docs/COMPONENTS.md", string),
+			       #load("../web/src/content/docs/getting-started/upgrading.mdx", string),
+			       #load("../../docs/ROUTER.md", string),
+			       #load("router_example/workspace/navigation.odin", string), #load("router_example/main.odin", string))
 		}
-		child, err := os.process_start({command = command[:], stdin = os.stdin, stdout = os.stdout, stderr = os.stderr})
-		if err != nil { fmt.eprintln(os.error_string(err)); return 1 }
-		result, wait_err := os.process_wait(child)
-		if wait_err != nil || !result.exited { return 1 }
-		return int(result.exit_code)
+		return execute(command[:])
 	}
 	if len(args) > 2 {
 		fmt.eprintln(USAGE)
@@ -238,6 +258,7 @@ run :: proc(args: []string) -> int {
 		return 2
 	}
 	if !create(name) { return 1 }
+	if code := upgrade_command([]string{"init",name}); code != 0 { return code }
 	fmt.printf("Created %s\n\n  cd %s\n  moon run app:run\n", name, name)
 	when ODIN_OS != .Darwin { check_sdl3_setup() }
 	return 0
@@ -316,4 +337,12 @@ install :: proc(name: string, dirs: []string, entries: []Template_File) -> bool 
 
 report :: proc(path: string, err: os.Error) {
 	fmt.eprintf("cnc: %s: %s\n", path, os.error_string(err))
+}
+
+execute :: proc(command: []string) -> int {
+	child, err := os.process_start({command = command, stdin = os.stdin, stdout = os.stdout, stderr = os.stderr})
+	if err != nil { fmt.eprintln(os.error_string(err)); return 1 }
+	result, wait_err := os.process_wait(child)
+	if wait_err != nil || !result.exited { return 1 }
+	return int(result.exit_code)
 }

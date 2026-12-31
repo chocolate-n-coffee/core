@@ -184,7 +184,7 @@ def check_nodes(nodes, layout):
     return dict(issues=issues, scope="Enabled actionable nodes in one preview frame")
 
 
-def mcp(app_name, native, gallery, guides, stories):
+def mcp(app_name, native, gallery, guides, stories, router_files):
     steps = dict(type="array", maxItems=100, items=dict(type="string", maxLength=4096))
     string = dict(type="string", minLength=1)
     tools = {}
@@ -195,7 +195,8 @@ def mcp(app_name, native, gallery, guides, stories):
 
     register("preview", "Replay from initial state. Steps include click=LABEL, type=TEXT, advance=MS, end, escape and screenshot.", {"steps": steps})
     register("list_components", "Filter the CNC gallery by name, API or purpose.", {"query": string})
-    register("search_docs", "Search bundled desktop and component guides and APIs by keywords.", {"query": string}, ["query"])
+    register("search_docs", "Search bundled router, upgrade, desktop and component guides and APIs by keywords.", {"query": string}, ["query"])
+    register("get_router_example", "Get the optional router example's typed Odin routes, actor transition, view and web history setup.", {})
     register("get_workspace_story", "Get an Odin Storybook example for feed, focus, surfaces, rows, motion, commands or split.", {"story": string}, ["story"])
     register("get_component_api", "Look up an Odin signature by component slug or name.", {"component": string}, ["component"])
     register("get_example", "Get an Odin Workbench snippet by component slug or name.", {"component": string}, ["component"])
@@ -223,6 +224,9 @@ def mcp(app_name, native, gallery, guides, stories):
                     not isinstance(s, str) or len(s) > 4096 for s in value):
                 raise ValueError("Invalid steps")
         query = args.get("query", "").strip().casefold()
+        if name == "get_router_example":
+            return dict(package="cnc:cnc_router", install="cnc add router", files=router_files,
+                        guidance=search_docs(gallery, guides, "cnc_router"))
         if name == "get_workspace_story":
             story = args["story"].strip().casefold()
             if story not in ("feed", "focus", "surfaces", "rows", "motion", "commands", "split"):
@@ -478,10 +482,12 @@ def web_target(name, command, root):
 
 def main():
     if sys.argv[1:2] == ["mcp"]:
-        stories, gallery_json, desktop, components = sys.argv[-4:]
-        del sys.argv[-4:]
+        stories, gallery_json, desktop, components, upgrading, router, model, view = sys.argv[-8:]
+        del sys.argv[-8:]
+        router_files = {"apps/app/workspace/navigation.odin": model, "apps/app/main.odin": view}
         gallery = json.loads(gallery_json)
-        guides = {"docs/DESKTOP.md": desktop, "docs/COMPONENTS.md": components}
+        guides = {"docs/ROUTER.md": router, "getting-started/upgrading.mdx": upgrading.split("---", 2)[-1],
+                  "docs/DESKTOP.md": desktop, "docs/COMPONENTS.md": components}
     if sys.argv[1:3] == ["add", "--path"]:
         if len(sys.argv) != 4:
             raise ValueError("Usage: cnc add --path DIRECTORY")
@@ -531,6 +537,8 @@ def main():
                 raise ValueError("Missing " + lib)
             print(lib, found.resolve())
         return
+    if command == "mcp":
+        return mcp(name, opts.native, gallery, guides, stories, router_files)
     BUILD.mkdir(exist_ok=True)
     if command == "test":
         return test(opts.native)
@@ -545,8 +553,6 @@ def main():
     if command == "build":
         print(compile_app(name))
         return
-    if command == "mcp":
-        return mcp(name, opts.native, gallery, guides, stories)
     binary = compile_app(name, True)
     if command == "bench":
         reports = [preview(binary, opts.steps + ["advance=0"])["profile"] for _ in range(21)]

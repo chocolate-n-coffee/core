@@ -1,4 +1,4 @@
-# Desktop APIs in CNC 0.0.36
+# Desktop APIs in CNC 0.0.38
 ## Unified macOS title bar
 
 Set `unified_titlebar = header` in `app.Application` to put CNC controls next
@@ -7,7 +7,7 @@ standard window. The callback has the same signature as `view` and receives
 the space available after AppKit lays out its buttons. The body starts below
 the header. Leave its top toolbar empty unless you want a second row.
 
-Import `"cnc:blocks/headers"` for the optional workspace layout. It keeps the
+Run `cnc add blocks` and import `"cnc:blocks/headers"` for the optional workspace layout. It keeps the
 navigation and panel actions on opposite sides and lets the middle label shrink.
 
 ```odin
@@ -182,16 +182,17 @@ Start `cnc mcp` over stdio from a project root. A client that supports
 }
 ```
 
-The CLI embeds the gallery and two guides. Discovery works without compiling
+The CLI embeds the gallery, starter router example and guides. Discovery works without compiling
 the app. Use a CLI built from the same source revision as the project.
 
 | Tool | Example arguments | Result |
 | --- | --- | --- |
 | `list_components` | `{"query":"sidebar"}` | Matching names, slugs, APIs and hints. Omit query for all entries. |
+| `get_router_example` | `{}` | Typed routes, actor and view source in `files`, plus router guidance |
 | `get_workspace_story` | `{"story":"feed"}` | Source and usage for feed, focus, surfaces, rows, motion, commands or split |
 | `get_component_api` | `{"component":"button"}` | Odin signature and source file |
 | `get_example` | `{"component":"button"}` | Workbench snippet that can reference local state and handlers |
-| `search_docs` | `{"query":"focus"}` | Up to ten matches from DESKTOP.md, COMPONENTS.md and gallery APIs |
+| `search_docs` | `{"query":"focus"}` | Up to ten matches from the upgrade guide, ROUTER.md, DESKTOP.md, COMPONENTS.md and gallery APIs |
 | `preview` | `{"steps":["click=Notes"]}` | Starter app state, semantic nodes, focus and timings |
 | `check_layout` | `{"steps":[]}` | Empty bounds or clipping, including possible intentional scrolling |
 | `check_accessibility` | `{}` | Missing labels and targets under 24 logical units on either axis |

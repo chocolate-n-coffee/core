@@ -3,7 +3,29 @@ title: CLI setup
 description: Generate standalone CNC workspaces with cnc create and detect OS-specific SDL3 dependencies automatically.
 ---
 
-`apps/cli` builds the `cnc` executable, which embeds all CNC packages (`cnc_app`, `cnc_core`, `cnc_state`, `cnc_theme`, `cnc_ui`), starter templates, and Moonrepo configuration directly inside the binary using Odin's `#load`.
+`cnc create` copies the framework source, starter and Moon configuration from the CLI into your project.
+
+## Included and optional packages
+
+| Package | How to use it |
+| --- | --- |
+| `cnc_state` | Included. The starter uses a typed actor to switch pages. |
+| `cnc_app`, `cnc_core`, `cnc_theme`, `cnc_ui`, `application`, `domain`, `components` | Required UI runtime and widget sources. |
+| Typed router | Run `cnc add router` and import `cnc:cnc_router`. |
+| Reusable layouts | Run `cnc add blocks` and import a module such as `cnc:blocks/headers`. |
+| Charts | Run `cnc add charts`. |
+| Local component with a compatible `component.json` | Run `cnc add --path DIRECTORY`. |
+| Web adapter | Run `cnc platform add web` before the first web build in a generated project. |
+
+Run `cnc packages` to list installed and available versions. The CLI
+bundles one version per optional package for offline use. Run `cnc update router`
+to apply that version or `cnc remove router` after removing imports.
+CNC checks file hashes before replacing or deleting package sources.
+
+`cnc install` scans Odin `cnc:` imports in `apps/` and `packages/` and restores
+locked packages available in the CLI. Commit `cnc.lock` and the package sources.
+Local components copied with `--path` stay under your control. Use
+[cnc upgrade](/getting-started/upgrading/) for the framework and state runtime.
 
 ## Build for the web
 
@@ -48,7 +70,9 @@ my-app/
 │       └── moon.yml
 └── packages/
     ├── application/
+    ├── components/
     ├── domain/
+    ├── platform/
     ├── cnc_app/
     ├── cnc_core/
     ├── cnc_state/
@@ -64,5 +88,6 @@ Run `build/cnc mcp` as a local stdio server in the project directory.
 Use `list_components` to find a slug, then call `get_component_api` or
 `get_example` with `{"component":"textarea"}`. The Button, Icons, Typography
 and Textarea entries include guidance on sizing, color and font behavior.
+For [typed routing](/architecture/routing/), call `get_router_example` with `{}` for both example files, or `search_docs` with `{"query":"cnc_router"}`.
 Rebuild the CLI when the embedded documentation or gallery changes.
 Only run preview tools in trusted projects because they execute project code.

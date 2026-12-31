@@ -42,22 +42,36 @@ requests = [
     {"method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
     {"method": "tools/list"},
     {"method": "tools/call", "params": {"name": "preview", "arguments": {"steps": ["click=Toggle inspector"]}}},
+    {"method": "tools/call", "params": {"name": "search_docs", "arguments": {"query": "cnc upgrade"}}},
 ]
 for component in ("button", "icons", "typography", "textarea"):
     requests.append({"method": "tools/call", "params": {"name": "get_example", "arguments": {"component": component}}})
+requests.extend([
+    {"method": "tools/call", "params": {"name": "get_router_example", "arguments": {}}},
+    {"method": "tools/call", "params": {"name": "search_docs", "arguments": {"query": "cnc_router"}}},
+])
 stories = ("feed", "focus", "surfaces", "rows", "motion", "commands", "split")
 for story in stories:
     requests.append({"method": "tools/call", "params": {"name": "get_workspace_story", "arguments": {"story": story}}})
 lines = "".join(json.dumps(dict(obj, id=i, jsonrpc="2.0")) + "\n" for i, obj in enumerate(requests))
 answers = [json.loads(line)["result"] for line in execute("mcp", input=lines, text=True).splitlines()]
 assert answers[0]["serverInfo"]["version"] == json.loads(Path("apps/web/package.json").read_text())["version"]
-for answer, token in zip(answers[3:], ("icon_only", "Icon_Asset", "styles", "min_rows")):
+for answer, token in zip(answers[4:], ("icon_only", "Icon_Asset", "styles", "min_rows")):
     example = json.loads(answer["content"][0]["text"])
     assert token in example["code"] and example["guidance"]
+assert any(tool["name"] == "get_router_example" for tool in answers[1]["tools"])
+router, hits = [json.loads(answer["content"][0]["text"]) for answer in answers[8:10]]
+assert router["install"] == "cnc add router"
+assert router["package"] == "cnc:cnc_router" and router["guidance"]
+assert any(hit["source"] == "docs/ROUTER.md" for hit in hits)
+for file in ("main.odin", "workspace/navigation.odin"):
+    assert router["files"]["apps/app/" + file] == (Path("apps/cli/router_example") / file).read_text()
 for answer, story in zip(answers[-len(stories):], stories):
     example = json.loads(answer["content"][0]["text"])
     assert example["story"] == story and "return " in example["code"] and example["guidance"]
 assert answers[1]["tools"][0]["name"] == "preview"
+hits = json.loads(answers[3]["content"][0]["text"])
+assert any(h["source"] == "getting-started/upgrading.mdx" and "--dry-run" in h["excerpt"] for h in hits)
 report = json.loads(answers[2]["content"][0]["text"])
 assert "Reset workspace" not in labels(report)
 with tempfile.TemporaryDirectory() as folder:

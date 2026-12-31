@@ -27,7 +27,9 @@ def build(project, out, gallery=False, library=False):
             collection = PACKAGES
         else:
             # Keep all native imports out of the JS target, including cnc_ui.
-            for name in ("application", "components", "blocks", "domain", "cnc_core", "cnc_state", "cnc_theme"):
+            for name in ("application", "components", "blocks", "domain", "cnc_core", "cnc_state", "cnc_router", "cnc_theme"):
+                if name in ("blocks", "cnc_router") and not (PACKAGES / name).exists():
+                    continue
                 shutil.copytree(PACKAGES / name, collection / name)
             for manifest in PACKAGES.glob("*/component.json"):
                 info = json.loads(manifest.read_text())

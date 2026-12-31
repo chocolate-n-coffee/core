@@ -1,4 +1,4 @@
-# CNC 0.0.36 · macOS preview
+# CNC 0.0.38 · macOS preview
 
 CNC is an Odin toolkit for desktop apps. Compose widgets in one
 `cnc_app` view and send typed messages to an actor. Layout, focus,
@@ -71,7 +71,7 @@ toolbar uses the current theme's corner radius.
 bar := app.glass(ctx, app.toolbar(ctx, {back, title, menu}))
 ```
 
-For ready-made layouts, import `"cnc:blocks/floating"` and use
+For ready-made layouts, run `cnc add blocks`, import `"cnc:blocks/floating"` and use
 [`floating.sidebar`, `floating.toolbar` or `floating.composer`](packages/blocks/floating/floating.odin).
 The [Workbench example](apps/workbench/examples.odin) shows how to layer them
 over a scroll view and handle selection, edits and send actions.
@@ -79,6 +79,39 @@ over a scroll view and handle selection, edits and send actions.
 Native Liquid Glass requires macOS 26 or later and a build with the macOS
 26 SDK or newer. With Reduce Transparency enabled, on older systems, on
 the web and in offscreen previews, CNC uses a solid theme surface.
+
+## Included and optional packages
+
+`cnc create` includes `cnc_state` and the UI runtime. Install optional
+packages from the CLI's offline catalog in the project directory.
+
+```sh
+cnc packages
+cnc add router
+cnc add blocks
+cnc add charts
+```
+
+Add only what you use. For [typed routing](docs/ROUTER.md), import
+`cnc:cnc_router` after installing the router. Use `cnc update router` to
+apply the CLI's package version and `cnc remove router` after removing
+imports. `cnc install` resolves optional imports and restores locked sources
+available in this CLI. Commit `cnc.lock` and the installed sources.
+Use `cnc add --path DIRECTORY` for a local component with `component.json`
+and `cnc platform add web` for the web host.
+
+## Use CNC with an MCP client
+
+Build the CLI as above. Configure a local stdio server with the absolute path
+to `build/cnc` as the command, `["mcp"]` as arguments and the CNC project root
+as the working directory. In this checkout, `tools/cnc` also finds a local Odin
+toolchain. Rebuild the CLI after changing embedded guides or gallery data.
+
+Call `get_router_example` with `{}` for the typed router example or
+`search_docs` with `{"query":"cnc_router"}` for routing guidance.
+Try asking your assistant to find the Sidebar API, show a Workbench example
+and check the preview for clipped controls. See the [tool reference](docs/DESKTOP.md#assistant-tools)
+for arguments and live mode.
 
 ## Astro components
 
@@ -151,6 +184,7 @@ contains the framework source, fonts, shaders, and Moon configuration.
 | [application](packages/application) | Widget composition, frame sessions, actor messages, and rendering and input ports |
 | [domain](packages/domain) | Layout, interaction, navigation and text editing rules, independent of the host |
 | [cnc_core](packages/cnc_core) | Public aliases for the domain types and procedures |
+| [cnc_router](docs/ROUTER.md) | Typed destinations, navigation stacks, guards, URL matching and web history |
 | [cnc_state](packages/cnc_state) | Typed actors, event queues, observers, and parent–child lifecycle |
 | [cnc_theme](packages/cnc_theme) | Light and dark tokens, variants, and custom painters. The app can follow changes to the system theme |
 | [cnc_ui](packages/cnc_ui) | Shared surface contracts, mailbox, timers, canvas ports and fallback SDL implementation |

@@ -18,6 +18,7 @@ Liquid Glass on macOS 26+. Other backends, offscreen previews and Reduce
 Transparency use the root background or the theme's elevated color. Only
 the root surface changes. Keep messages and code on their own surfaces.
 
+Run `cnc add blocks` before importing blocks in generated projects.
 Import `"cnc:blocks/floating"` to use `floating.sidebar`, `floating.toolbar`
 and `floating.composer`. See **Components → Glass** for a stacked layout
 with a scrolling thread. The caller owns selection, draft and send actions.

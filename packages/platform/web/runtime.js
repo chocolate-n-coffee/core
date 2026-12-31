@@ -109,6 +109,21 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
     graphics=null;
     resetLayers();
   }
+  function write_location(p,n,replace) {
+    const path=read(p,n);
+    if (!path.startsWith('/') || path.includes('#')) return;
+    const hash='#'+path;
+    if (location.hash===hash) return;
+    if (replace) history.replaceState(history.state,'',hash);
+    else history.pushState(null,'',hash);
+  }
+  function restoreLocation() {
+    const data=encoder.encode(location.hash.slice(1)||'/');
+    if (data.length>8192) return;
+    bytes(api.input_buffer(),data.length).set(data);
+    api.navigate(data.length);
+    schedule();
+  }
   function configure(title,dark) {
     if (title) {
       const data=new Uint8Array(api.memory.buffer,title);
@@ -404,7 +419,7 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
   const response=await fetch(wasm);
   if (!response.ok) throw Error('Cannot load '+wasm);
   const {instance}=await WebAssembly.instantiate(await response.arrayBuffer(),{
-    cnc:{configure,node,textarea_rows,effect,system_dark:()=>scheme.matches,reduced_motion:()=>motion.matches,box:(...a)=>current.box(...a),clip:(...a)=>current.clip(...a),
+    cnc:{configure,write_location,node,textarea_rows,effect,system_dark:()=>scheme.matches,reduced_motion:()=>motion.matches,box:(...a)=>current.box(...a),clip:(...a)=>current.clip(...a),
       label:(...a)=>(a[9]?current:measure).label(...a),edit(){},caret(){}},
     odin_env:{tick_now:()=>performance.now(),sin:Math.sin,cos:Math.cos,exp:Math.exp,
       rand_bytes:(p,n)=>crypto.getRandomValues(bytes(p,n)),
@@ -412,6 +427,10 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
   });
   api=instance.exports;
   api._start();
+  if (api.routing_enabled?.()) {
+    restoreLocation();
+    window.addEventListener('hashchange',restoreLocation,listeners);
+  }
   ready(api,schedule);
   document.fonts.addEventListener('loadingdone',schedule,listeners);
   motion.addEventListener('change',schedule,listeners);

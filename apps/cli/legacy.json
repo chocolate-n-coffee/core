@@ -1,0 +1,344 @@
+{
+  "packages/application/composition.odin": [
+    "8e8303c57f2eee506f31b876957b99884aacb312b46ba77a62bed27dbbb453f6"
+  ],
+  "packages/application/controls.odin": [
+    "40499d4f419b59d9c2ea6acb633841746bf9b31fa7d35384e1bbf7cc3cd3ac57"
+  ],
+  "packages/application/data.odin": [
+    "b73f74b3f7ed7d4bd53ec9b673c8e1ac8e16cbab23839ccd7b3f36f3f5aa0409"
+  ],
+  "packages/application/desktop.odin": [
+    "32c18a1f2adec24fbe5cc97341f8aeea63b33babd6c7b292eac55f68d4faf6e7"
+  ],
+  "packages/application/editors.odin": [
+    "a8a313fdb68743e2863cf5c6f7e2803a8ae2f285ca5fcd4fa09931c986ee521f"
+  ],
+  "packages/application/frame.odin": [
+    "cee8ad6c0dea0db5ec52b35ecb3438c35a41c22672f2d28afd7d65f74c51d46f",
+    "f7867ea105aa3ab784f9995423ab9ac22c7f3dde69ffcd7b3b5cf719b8f6bcf9"
+  ],
+  "packages/application/messages.odin": [
+    "86d753dbc84b65104dee0902e7d98fc146c7e928a645c90544ba6f76209f93af"
+  ],
+  "packages/application/overlay.odin": [
+    "3706c617c07fcbb4fa7293582a404bec003249afb72c030579ecc1af4812bc8a"
+  ],
+  "packages/application/panels.odin": [
+    "9d071f62a7ff1e53b8e3ec9918754075c1e8225b243f5e5b80e6b359afb02e6d",
+    "bfdcf4a0f7661932d967a2dad6171f7e2b7dc457290013e5502af1dbf74ba1c6"
+  ],
+  "packages/application/ports.odin": [
+    "878aaada293856fb4b4425498bdef1b7e80543e1d6f54550a460ea1e3e27598a"
+  ],
+  "packages/application/presentation.odin": [
+    "30e115dfdb667a04533cd2953be658931bfcdab0bc0c69ee1a2d059ffeee136d"
+  ],
+  "packages/application/primitives.odin": [
+    "f44e919255142678763de376c9e7d28e1ce505fe4769f179ed998e7324b9a81a"
+  ],
+  "packages/application/retained.odin": [
+    "c534f72e911139db0a454e551da93caeae189984bb4d91c3b78d01309a17c73b"
+  ],
+  "packages/application/session.odin": [
+    "30ef1456d1235cd70391b810766007119310e1089352e2d2fbaa57265957a867",
+    "4e55ae40bce3c9525614792b4f7942473b1e82f30a6454b1cdb1a994e19b6e1f",
+    "ac1598a6ae467da527d20056e4bfedb5105202938ba3f5888d31f9622358c8cd",
+    "df3b4882d01ee157e3cddd26c22f605b32cd5e5b8c6b6452e7374aec7e902604"
+  ],
+  "packages/application/sidebar.odin": [
+    "9399ad7c8d972667127afd25724b74a9da917468f5404b64ec022737b58b5482"
+  ],
+  "packages/application/surface.odin": [
+    "a3346b2ae8846d3375ec93009f89e1fefe690f4fa8951e7b696477353b454f7a"
+  ],
+  "packages/application/text_field.odin": [
+    "3f36d27106ea90857477047475d45e4fcc313b590ae58819db6a3a151e68b8b9",
+    "de841a33670367432e0230ed6cd51ad4bc9f56113f89d66936168443446bc016"
+  ],
+  "packages/application/visuals.odin": [
+    "a1e627996ea3cd08cf3b735ad683ebc39e38d315e39104df224313feb92bdc12"
+  ],
+  "packages/application/widget.odin": [
+    "6c7c7c02ccd1c963f6fece622fe82ea39fe0f27691a92ad0496901de77fe6bac",
+    "966e470ccdb346717d7cba2b7773bf8e2b80911d31d1aa4d2566e5f3181639a8",
+    "fc794808afc3f6135e601d8ea67cbee04486bc6fa44543e48f4af018e8b8128a"
+  ],
+  "packages/blocks/headers/workspace.odin": [
+    "d7d87daa792a1b8bcd536ca94a7651168bc18fd9c1af677d7b204bc66d542c65"
+  ],
+  "packages/blocks/sidebars/searchable.odin": [
+    "2fc7d24f19523624b708db062c379b23f1713fa1248fb878e6521a8c22ca9031"
+  ],
+  "packages/cnc_app/app.odin": [
+    "3c084fc498bdd8f025045f06a23179f734c5d3ecccfc5c8a4b2c452a62f56a1a",
+    "7f19bf8c7c91cda763b225f392863ee8a1f85e850a1a60da61e789825e13136e",
+    "f89b2de5af740954744d1447e53c94e0abf29706cc159ccc51e8a77525358dea",
+    "fac79340ca785f4dce22596c6176a3d273bfc2b89c894638dd8b480745414f8b"
+  ],
+  "packages/cnc_app/desktop.odin": [
+    "282ede2969211dcf1cdf83edcef05902bca7acd4aa3a0899e703ce396f064f39",
+    "7ee7303896b0b46a626ad0f7ecf69779fb6b7ae80fce51fa206566c20e7ec264"
+  ],
+  "packages/cnc_app/effects.odin": [
+    "7bb9d8933b08aee25418854d12c35b6d7d2a895661697eebc9b3bd8a7782df07"
+  ],
+  "packages/cnc_app/host_fallback.odin": [
+    "ccffedb0e33c7eb70f139f5cc367847895aca32172eb660fea49c97ffbd53967"
+  ],
+  "packages/cnc_app/http.odin": [
+    "c35315d3386fdf3ad21626dadfad0eb4f511fc55c5b8b210968b1272d4b851f4"
+  ],
+  "packages/cnc_app/live.odin": [
+    "a2651918f587785e7ddffa16f2e12d176774a80cc93b0ca9e9d11360c815ec1b"
+  ],
+  "packages/cnc_app/mac_darwin.odin": [
+    "26a29f1a92d2b1460ef64af220b85824cdffec0aa4c698b89aba495663e87bb3",
+    "669176a0edc1be5f5aa7a0badaec9e32b5ed3e296070ec61d2a7d7ea2d9f678b"
+  ],
+  "packages/cnc_app/preview.odin": [
+    "4726126109efcfa791c1666a4115470953a37fe6afb7582fa28ec9e2b7fb3c7c",
+    "cc687ec444f66cb83fc631946db68ef83131c306d78e668a0161d8db7203ffe4"
+  ],
+  "packages/cnc_app/scheduler.odin": [
+    "5c37c2d2e399aafee04e660eb8cfefb9a9f142941ee3f5f97d66836017e7fc63",
+    "fd8da1ff10f302190d5f51664ba2ebf89a4efdefeff4dab85206a37a88f99e11"
+  ],
+  "packages/cnc_app/services_darwin.odin": [
+    "a9fbe333e33a2e6fb1f724b569bf19e9e196d1141f672decc5dc5525a5593c38",
+    "cd7f523019ae51c4bfc97c0bb9b602081153d47c0ba3dfd84e2dcec60152df61"
+  ],
+  "packages/cnc_app/widgets.odin": [
+    "0a8d1c52921d4ac7315d7daa76b5c9cc39705f1f0b0779aebdcdb6fea9885894",
+    "2762f737d6e5c58a5a4d6f2ccd7af84f9a9df82e8ead98503eec2703d83b5561",
+    "fa58b583a5ad2177284d47c80ddf48e3a8fd1ed86c9d0540ce32a66013ec510c"
+  ],
+  "packages/cnc_core/layout.odin": [
+    "339ba507ecaa348f062884e88ee79353c573df7bd51fb2a91ae7838de6a4ac66"
+  ],
+  "packages/cnc_core/native_input.odin": [
+    "e5a3e5693fe900941a5db1b715880c05db5f4e43a6c68e430a530f689b5b7e9a"
+  ],
+  "packages/cnc_core/scaffold.odin": [
+    "2829b6ab07eb0afa38b96681a7f9503386feaa3f4d4061b4fc7498540722711a"
+  ],
+  "packages/cnc_core/scene.odin": [
+    "dd8ae5cb54d35b65b106c75dac989122a99eb5a8bf3311f9e14a8080c6b44dc4"
+  ],
+  "packages/cnc_core/text_edit.odin": [
+    "23773b23c9b0515a74f5d6422cd8ca9c7eab90acaa73d6e127892337588e3784"
+  ],
+  "packages/cnc_core/widget.odin": [
+    "36fd3fe46f8b3c021c815b79fc0dcae481f39d170075026657c9c1c0a131cd05"
+  ],
+  "packages/cnc_state/actor.odin": [
+    "b277126a1354f9de18bc27705c7917009387dde39a44141a29e660837d8164cb"
+  ],
+  "packages/cnc_theme/theme.odin": [
+    "007e103f66b78188dec8ea862a0dccd32b88b10836c0a45b4789fad6b31b1411"
+  ],
+  "packages/cnc_ui/assets/AtkinsonHyperlegible-Regular.ttf": [
+    "7fb917c89019896d0b52ee84b7cbb3304c18cb90b19a62f5e32712bd23e97669"
+  ],
+  "packages/cnc_ui/assets/OFL.txt": [
+    "f32d22b3908fcad2c86a74000614ec22e6a7f66ea7e867e616026a27aebdc143"
+  ],
+  "packages/cnc_ui/assets/canvas.frag": [
+    "b0062dc278995c56477c69aebd291588f63b0a40af260649b273d05b3e81f646"
+  ],
+  "packages/cnc_ui/assets/canvas.frag.spv": [
+    "9c6b57535fff61fad35d0526a03ea295cd4509f6a8e7595dde14210d70145556"
+  ],
+  "packages/cnc_ui/assets/canvas.metal": [
+    "dac82cedf566fd17a56ec5bb4a0498a5a01f070733300afe12eaba55e88a1c22"
+  ],
+  "packages/cnc_ui/assets/canvas.vert": [
+    "e4c05d81e1b80c58bc15ef263a6ebc8dbef9275c36abcf02cb74687e7728ba74"
+  ],
+  "packages/cnc_ui/assets/canvas.vert.spv": [
+    "600e0fbab9557392ef2a980441941eb3ad4279e20076178b565b8e359f62e5b4"
+  ],
+  "packages/cnc_ui/binding_sdl.odin": [
+    "d51a00d2d3ce098b81657c43d8fdfa41e8e394ef7def4f058fc50d66bef50313"
+  ],
+  "packages/cnc_ui/canvas.odin": [
+    "53ba305bc0741d1eb79c8a265002700b2c17c41ef65677e707af7ca74c123ff2"
+  ],
+  "packages/cnc_ui/canvas_text.odin": [
+    "c62b6e60235a6e744cfa1befd8943e57437df85954b8aa31c8fda979bc37a1fb"
+  ],
+  "packages/cnc_ui/contracts.odin": [
+    "b4cb9a85864cbd423d2c10c61d43c8654f0a6509a1fe6b6aa4b2c10cc3f8d2e4"
+  ],
+  "packages/cnc_ui/effects_queue.odin": [
+    "fb1de325aa15218a21d927e12a3c0638ca08c9ea6739a949430c733db290e351"
+  ],
+  "packages/cnc_ui/effects_timer.odin": [
+    "fdbfc8137583fc17448967e537fe78d4f57ec8d93702b68751f4953548b16b6f"
+  ],
+  "packages/cnc_ui/gpu_canvas.odin": [
+    "85761d17d6c88e90840bec8b9bc6a2736d5ed469224cb283d2de7af28f0fca2e"
+  ],
+  "packages/cnc_ui/gpu_shaders.odin": [
+    "5e45bf971f1e75989599588668596df7e4bd8b630008ef1c2100d688b8817648"
+  ],
+  "packages/cnc_ui/layout.odin": [
+    "384401954d47058c005851632b02cd8144bda6725f19ed58c4f77d472b177892"
+  ],
+  "packages/cnc_ui/light.odin": [
+    "747609212bdbd2e8d3938107e04710d4d0ce4d6aed71ee10f52568426436dc2f"
+  ],
+  "packages/cnc_ui/light_darwin.odin": [
+    "c0a0c74ef1666297992fae790a931ec37dc9a31a9b1965c7f928b912ffcf49b9"
+  ],
+  "packages/cnc_ui/native_dialog.odin": [
+    "b529d7b5dab8ea3a5ec75ac95b730bec88a16069ba2f3a957b87836038dce173"
+  ],
+  "packages/cnc_ui/native_events.odin": [
+    "7afa67aa6600772d20f3c495ce6e080cc8f561f9ed8ed50ddc2ab10b2964ec07"
+  ],
+  "packages/cnc_ui/native_services.odin": [
+    "25dc1af8d60a5907fc48ddf44d03086b75d9fad8c76612e72409cc263b295644",
+    "be17ccdc280de14f6007bb315bd02511b1aedb9a7e2c0bec91318944ad284919"
+  ],
+  "packages/cnc_ui/offscreen.odin": [
+    "480a8049f6eb4e9d56183b47d5ef4825cd75a6d09f9f8c8abef5b4cf3570298f"
+  ],
+  "packages/cnc_ui/platform_sdl.odin": [
+    "12060242882f8f929fc0586b6d2aa2be99e14872a52974e7c48e22ce906c43a4",
+    "7ed9eb6b512cdb4703a867d425761eb410f64e235a795415518b48466e4e3542"
+  ],
+  "packages/cnc_ui/ports.odin": [
+    "a6f4898421442471319ae48c7d4dea1754560a9b8bc8d388cbed7092fdfbbdda"
+  ],
+  "packages/cnc_ui/surface.odin": [
+    "83fca8bb1142ac2ad1edc1247549e9e0388da4bb4c411a121aac8e44fd7bf420"
+  ],
+  "packages/cnc_ui/window_darwin.odin": [
+    "0e5655d83a3cd2e0638aac6a2fd75df83736d4008137f4ee265b17abe233caf1",
+    "e5a9955b4f9eee2bfc2884859b199d686f455b1b5dc70493de6032968b190494"
+  ],
+  "packages/cnc_ui/workspace.odin": [
+    "570fa4e6dd87fae02ffe643e18510b05b292324bf075a66c19177968df94fb50"
+  ],
+  "packages/components/widgets.odin": [
+    "ddda764b36cd6b2f63243ad245b7e4bf393ad384d48adef85d029fd667e7f9f1"
+  ],
+  "packages/domain/interaction/native_input.odin": [
+    "cc6f49cfc8192c1b5f5d2b39d246ab161008ea3ce0a9fc035a372d98cd579598"
+  ],
+  "packages/domain/interaction/widget.odin": [
+    "5b8cfcbb01004e03d65c7dbffa845f0952e192dadb578f7ec86bee7cf14a207c"
+  ],
+  "packages/domain/layout/layout.odin": [
+    "74bde5b39cbfb7daee001842b305879002e64dba342fa69e991b45d5a48bdeef"
+  ],
+  "packages/domain/layout/scaffold.odin": [
+    "b66d945ae4d265f4b83bfe8761909ed16546b82091a1ca8cfbb90a6df20cfa54"
+  ],
+  "packages/domain/layout/sidebar.odin": [
+    "fe58ed4dc952829ecd0b679fc18c811b072c4afc1ffbc9ea91fe08adc4548cce"
+  ],
+  "packages/domain/navigation/focus.odin": [
+    "bf11daa0f0a28b6fef4af2686ea0b6721b0c452d59cb9d4dcb0a05d08a8f43cd"
+  ],
+  "packages/domain/navigation/scene.odin": [
+    "7712618003e6905f914f46e161dc033c15d0c542ba6ab7653949f81c4981c3ed"
+  ],
+  "packages/domain/sum_tree/tree.odin": [
+    "adb8be749cf361d295079e2f8400181474cb2d48fcb2aa22d78fffe4be64ea86"
+  ],
+  "packages/domain/text_editing/document.odin": [
+    "2672ca233b241b13a7c1548c3e3f36fe0d4188cf64dc4d04a46c70630ab486b7"
+  ],
+  "packages/domain/text_editing/text_edit.odin": [
+    "8b29b1bacb123aad28feaabd47394909b21f56c30af6f032b94441074d902447"
+  ],
+  "packages/platform/linux/platform.json": [
+    "230b4d881174284860b8ce09fc9d3901c22289af65f8907b37787688a56bb620"
+  ],
+  "packages/platform/macos/build.py": [
+    "78d60498ef44cad1e5a3a75b7ebe2c275ac5f7d1630286b40f7030d20a6a1c66"
+  ],
+  "packages/platform/macos/canvas.odin": [
+    "945767476ef491bdefdf4ee3409c7b50c28e65cf49857783cb64aafd522dd219"
+  ],
+  "packages/platform/macos/desktop/mac_darwin.odin": [
+    "82e383d4cbef2b404f07339d460ad0e95ad24286650efbfb7e025639ce4a56ac"
+  ],
+  "packages/platform/macos/desktop/services_darwin.odin": [
+    "de05c7cb4bc1490eab4c1dc5b3a8e3c558d77d89bbd17a0ab0db82d14e180795"
+  ],
+  "packages/platform/macos/drawable.m": [
+    "e8bb3cdff2196a6000cde51da9f1f64536311bd7994d50a57a3ef996b5dd0c68"
+  ],
+  "packages/platform/macos/host.m": [
+    "5e8b4722b6f306d4222a58e530f7596dc94e304a976443a7dd7c770743568d85",
+    "b5335c0710efd31d8aa534473fc6df67891a2b07ffeeb7cbad868771df2fd3bf"
+  ],
+  "packages/platform/macos/host.odin": [
+    "3932352f80ae4cc848a09486b380ed485836fd7bc352d285a2469f44f8ffe10f",
+    "7f5fe20b98434d95bac196764d0e25bff6e8ae8c54aab2b2e2798d57cb0c6035"
+  ],
+  "packages/platform/macos/input.odin": [
+    "ab8f96879711ed051f90ef180bd7d5f18b3bafe33d3019e067f2333de92734d2"
+  ],
+  "packages/platform/macos/labels.m": [
+    "18df8b9aaa2d1e9896f2700e21853b54a0fbff96382bf3ec054f06ad88a81c09"
+  ],
+  "packages/platform/macos/metal.m": [
+    "2a73a49ee9731720b91c74ada29fca758fd1ff62e8dc511744c57d57ee7ac1d7"
+  ],
+  "packages/platform/macos/paint.h": [
+    "20c2fff4fc86fc61b66cc104db1a99b1fa8d6f289546e5cbd8bb11b5da78facb"
+  ],
+  "packages/platform/macos/paint.m": [
+    "85776dcff2453f91d301fd3d2a8621ca531f943235a6f383113449fbc01dc58a"
+  ],
+  "packages/platform/macos/platform.json": [
+    "3fa0e1a75b0ddc80522e3a5bbe15dc2ae542294ab24b1e15f2f5b4aa2f97c7d9"
+  ],
+  "packages/platform/macos/services.odin": [
+    "9f24bf2d107aaf20240420a0c83f046df0fa507c78f9ac02f9e7031127ddf655"
+  ],
+  "packages/platform/macos/view.h": [
+    "fadfb72e7b9bb8763c275f35b296acb024d9e52d3ad4a9cb8b334164deae8df5"
+  ],
+  "packages/platform/sdl/desktop.odin": [
+    "88e23286ea9d6520c69eaf7f863f1cfa68c95bc0d564a74c9d2e9036d8fbf7fb"
+  ],
+  "packages/platform/sdl/services.odin": [
+    "2fbde67cb6cea2b4efca5f5e2e438e4f2ea4a36a9c03b238a5873dcaf4fd7c35"
+  ],
+  "packages/platform/web/build.py": [
+    "0ce6c887481a0cccb085f6652015d6fc7187d6830dc651697be44635a2417b81",
+    "dca257d7c737ee4cb31f5c75ca29a58573c4e0cc28a8479b348380bd110e3c42"
+  ],
+  "packages/platform/web/canvas.js": [
+    "2243918afcf421f66bab8fa04eea8661261be325fcfda324c17bc7b9194c4ebe"
+  ],
+  "packages/platform/web/canvas.odin": [
+    "9a350b6beccb9feed7b34a9ef8ae18ae07ff70f154710bc0966bfa5a8fcb1766"
+  ],
+  "packages/platform/web/gpu.js": [
+    "8b5eaad72d6782731f518450779993062dea680bea5ae36d050403b08b63d882"
+  ],
+  "packages/platform/web/host/app.odin": [
+    "aa5ebabc6d8fa87c1ebc25031278413a80e8e0b4920be92a2453f950d574434e"
+  ],
+  "packages/platform/web/index.html": [
+    "fc421aac36f62a3023f621c6b9209f53f8bb51d821078aa59f9bc9d09a909c07"
+  ],
+  "packages/platform/web/platform.json": [
+    "4b7ebcdbf33adeafabebcb57c7b5281e8538b0a7632a6ca50a916831353c99b2"
+  ],
+  "packages/platform/web/runtime.css": [
+    "f0c17b9c28a0a1743ed1ee64bbb3dea0723c309d0b80cc0dc37ba9e17a6fc057"
+  ],
+  "packages/platform/web/runtime.js": [
+    "18ddb5ad127fea8516caec8b91ba2a10a57d32b04632fcb03fc8ab87f7edf534"
+  ],
+  "packages/platform/windows/platform.json": [
+    "b383fb8701cea1418cf7670ff40057f18e3df934b3270ff750745bbbdc331741"
+  ]
+}

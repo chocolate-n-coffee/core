@@ -26,6 +26,8 @@ with tempfile.TemporaryDirectory() as temp:
     if sys.platform == "darwin":
         command("build","--target","macos")
     (project/"packages/platform/macos").rename(project/"saved-macos")
+    assert (project/"packages/cnc_state/actor.odin").is_file()
+    assert all(not (project/"packages"/name).exists() for name in ("cnc_router", "charts", "blocks"))
     command("add","charts")
     assert (project/"packages/charts/meter.odin").exists()
     plugin=Path(temp)/"example_meter"
@@ -52,6 +54,15 @@ with tempfile.TemporaryDirectory() as temp:
     if os.getenv("CNC_BROWSER_TEST"):
         subprocess.run(["node", "tools/verify_platform.cjs", project/"build/web/app"],
                        env=dict(os.environ, CNC_STARTER_TEST="1"), check=True)
+    for name in ("main.odin", "workspace/navigation.odin"):
+        (project/"apps/app"/name).write_bytes((Path("apps/cli/router_example")/name).read_bytes())
+    command("install")
+    assert (project/"packages/cnc_router/router.odin").is_file()
+    command("remove", "router", error="still imported")
+    command("build","--target","web")
+    if os.getenv("CNC_BROWSER_TEST"):
+        subprocess.run(["node", "tools/verify_platform.cjs", project/"build/web/app"],
+                       env=dict(os.environ, CNC_STARTER_TEST="1", CNC_ROUTER_TEST="1"), check=True)
     manifest=project/"packages/platform/web/platform.json"
     data=json.loads(manifest.read_text())
     data["contract"]=99
