@@ -104,3 +104,65 @@ indexed_rows_recycle_storage_without_reusing_messages :: proc(t: ^testing.T) {
 		sweep_scene(&session.rows,recycle=true)
 	}
 }
+
+@(test)
+tiles_rebuild_only_on_entry_or_revision :: proc(t: ^testing.T) {
+	session: Session(int)
+	init_session(&session,{}, {},test_canvas(),{})
+	defer destroy_session(&session)
+	State :: struct { builds: int, revision: int }
+	s: State
+	for step in 0..<4 {
+		mem.dynamic_arena_reset(&session.arena)
+		ctx,frame := test_context(int,&session.arena,&session.canvas,&session.scroll,&session.edits,{0,0,200,80})
+		frame.rows,frame.sequence = &session.rows,u64(step+1)
+		if step == 2 { s.revision = 100 }
+		list := tiled_list(&ctx,11,20,proc(c: ^Build_Context(int),i:int,data:rawptr) -> Widget(int) {
+			state := cast(^State)data
+			state.builds += 1
+			return button(c,"Row",i+state.revision)
+		},proc(first,count:int,data:rawptr) -> u64 {
+			return u64((cast(^State)data).revision)
+		},&s)
+		build_frame(&frame,&ctx,list,{})
+		testing.expect_value(t,len(frame.controls),4)
+		first := frame.controls[0]
+		testing.expect_value(t,frame.by_id[first.id].widget.on_press.? or_else -1,step+s.revision if step < 3 else 107)
+		expected := [4]int{8,8,16,19}
+		testing.expect_value(t,s.builds,expected[step])
+		if step < 3 { testing.expect(t,scroll_at(&frame,&session.scroll,{kind=.Wheel,x=3,y=3,wheel=100 if step==2 else 20})) }
+		sweep_scene(&session.rows,recycle=true)
+	}
+}
+
+@(test)
+tiled_layout_invalidates_per_group_and_scale :: proc(t: ^testing.T) {
+	session: Session(int)
+	init_session(&session,{}, {},test_canvas(),{})
+	defer destroy_session(&session)
+	revision: int
+	for step in 0..<5 {
+		mem.dynamic_arena_reset(&session.arena)
+		if step == 2 { revision = 32 }
+		if step == 3 { session.canvas.scale = 2 }
+		ctx,frame := test_context(int,&session.arena,&session.canvas,&session.scroll,&session.edits,{0,0,200,320})
+		frame.rows, frame.sequence = &session.rows,u64(step+1)
+		list := tiled_list(&ctx,1_000_000,20,proc(c: ^Build_Context(int),i:int,data:rawptr) -> Widget(int) {
+			value := i
+			if i==10 { value += (cast(^int)data)^ }
+			return button(c,"Row",value)
+		},proc(first,count:int,data:rawptr) -> u64 {
+			return u64((cast(^int)data)^) if first<=10 && first+count>10 else 0
+		},&revision,key=17)
+		build_frame(&frame,&ctx,list,{})
+		expected := [5]int{0,16,8,0,16}
+		testing.expect_value(t,frame.layout_reused,expected[step])
+		testing.expect_value(t,len(frame.controls),16)
+		for control,i in frame.controls {
+			row := frame.by_id[control.id]
+			testing.expect_value(t,row.widget.on_press.? or_else -1,i+revision if i==10 else i)
+			testing.expect_value(t,control.bounds.y,f32(i*20))
+		}
+		sweep_scene(&session.rows,recycle=true)
+	}
+}

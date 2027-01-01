@@ -146,7 +146,8 @@ story :: proc(s:Model,ctx:^Context) -> Widget {
 			append(&choices,app.Choice(Event){label=label,key=core.ID(i),message={action=.Choose,index=i},disabled=i==2})
 		}
 		field:=app.text_field(ctx,draft,edit,"Inline search",key=901)
-		inline:=app.suggestions(ctx,field,choices[:],&ui.selection,Event{action=.Close})
+		parts:=app.suggestion_parts(ctx,field,choices[:],&ui.selection,Event{action=.Close})
+		inline:=app.column(ctx,{parts.field,parts.results},4,align=.Stretch)
 		if !s.open { inline=app.column(ctx,{field},align=.Stretch) }
 		search:=app.text_field(ctx,draft,edit,"Search commands",key=902)
 		palette:=app.command_palette(ctx,button(ctx,"Palette",.Open,903),search,choices[:],s.depth>0,Event{action=.Close},&ui.commands)
@@ -155,9 +156,12 @@ story :: proc(s:Model,ctx:^Context) -> Widget {
 	case .Split:
 		controls:=app.row(ctx,{button(ctx,"Narrow",.Narrow),button(ctx,"Collapse",.Mode,index=2),
 			button(ctx,"Maximize",.Mode,index=4),button(ctx,"Restore",.Mode)},6)
+		tools:=app.text(ctx,"Tools",wrap=true)
+		tools.integration_id="tools-panel"
+		tools.line_height=28
 		layout:=app.split_pane(ctx,app.surface(app.textarea(ctx,draft,edit,"Chat",key=904),p.surface),
-			app.surface(app.text(ctx,"Tools"),p.hover),s.ratio,proc(r:f32)->Event{return {action=.Resize,ratio=r}},
-			key=905,options=app.Split_Options{min_left=200,max_left=680,min_right=160,max_right=440,mode=s.mode})
+			app.surface(tools,p.hover),s.ratio,proc(r:f32)->Event{return {action=.Resize,ratio=r}},
+			key=905,options=app.Split_Options{min_left=200,max_left=680,min_right=160,max_right=440,mode=s.mode,divider={thickness=1,hover=p.focus}})
 		layout.box.width=core.fixed(285) if s.narrow else core.grow()
 		layout.box.height=core.fixed(180)
 		return app.column(ctx,{controls,layout},10)

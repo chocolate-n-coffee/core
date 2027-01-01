@@ -1,4 +1,5 @@
-package desktop
+#+build !darwin
+package sdl_desktop
 
 import "core:strings"
 import core "cnc:cnc_core"

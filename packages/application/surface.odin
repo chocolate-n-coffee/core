@@ -19,6 +19,7 @@ Surface_Node :: struct($M: typeid) {
 	bounds, clip: core.Rect,
 	enabled, modal, shade, blocked, popup: bool,
 	look: theme.Appearance,
+	divider_thickness: f32,
 }
 
 present_nodes :: proc(session: ^Session($M), present: proc(Surface_Node(M)) -> bool) {
@@ -31,14 +32,17 @@ present_nodes :: proc(session: ^Session($M), present: proc(Surface_Node(M)) -> b
 		item := node.widget
 		item.font_size = font_size(node)
 		t := node.colors
+		divider_thickness: f32
 		look := theme.Appearance{ink = t.colors.ink}
 		#partial switch item.kind {
 		case .Button, .Menu_Item, .Tab:
 			look = theme.appearance(t, item.variant, {input.hovered == node.id,
-				input.pressed == node.id, input.focused == node.id, item.selected, !enabled})
+				input.pressed == node.id, input.focused == node.id, item.selected, !enabled, input.focused == node.id && input.focus_visible})
 		case .Card: look.fill, look.radius = t.colors.elevated, t.radius.lg
 		case .Badge: look.fill, look.radius = t.colors.hover, t.radius.pill
-		case .Separator, .Divider: look.fill = t.colors.border
+		case .Separator: look.fill = t.colors.border
+		case .Divider:
+			look.fill,look.ink,divider_thickness = divider_appearance(node,input)
 		case .Text_Field: look.fill, look.border, look.radius = t.colors.surface, t.colors.border, t.radius.md
 		}
 		look.fill = item.background.? or_else look.fill
@@ -47,7 +51,7 @@ present_nodes :: proc(session: ^Session($M), present: proc(Surface_Node(M)) -> b
 		}
 		look.ink = item.foreground.? or_else look.ink
 		if present({node.id, parent, item, node.layout.bounds, node.layout.clip, enabled,
-			node == frame.modal_node, frame.modal_shade, blocked, frame.popup_dismiss != nil, look}) {
+			node == frame.modal_node, frame.modal_shade, blocked, frame.popup_dismiss != nil, look, divider_thickness}) {
 			if ancestor:=rounded_ancestor(node); ancestor!=nil {
 				paint_clipped(node,input,node.layout.clip,ancestor)
 				continue

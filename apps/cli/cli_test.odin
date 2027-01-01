@@ -4,36 +4,31 @@ import "core:testing"
 import "core:strings"
 
 @(test)
-darwin_install_options_reflect_brew_availability :: proc(t: ^testing.T) {
-	defer free_all(context.temp_allocator)
-	with_brew := sdl_install_options(SDL3, .Darwin, true, false, false, false, false)
-	testing.expect(t, len(with_brew) == 3)
-	testing.expect(t, len(with_brew[0].command) == 3 && with_brew[0].command[0] == "brew")
-
-	without_brew := sdl_install_options(SDL3, .Darwin, false, false, false, false, false)
-	testing.expect(t, len(without_brew) == 3)
-	testing.expect(t, len(without_brew[0].command) == 0)
-	testing.expect(t, without_brew[0].display == "brew install sdl3")
+darwin_skips_sdl_setup :: proc(t: ^testing.T) {
+	for library in ([2]SDL_Library{SDL3, SDL3_TTF}) {
+		testing.expect(t, !detect_sdl_library(library, .Darwin).found)
+		testing.expect(t, len(sdl_install_options(library, .Darwin, false, false, false, false)) == 0)
+	}
 }
 
 @(test)
 linux_install_options_prioritize_detected_package_managers :: proc(t: ^testing.T) {
 	defer free_all(context.temp_allocator)
-	apt := sdl_install_options(SDL3, .Linux, false, true, false, false, false)
+	apt := sdl_install_options(SDL3, .Linux, true, false, false, false)
 	testing.expect(t, len(apt) == 2)
 	testing.expect(t, len(apt[0].command) > 0 && apt[0].command[1] == "apt-get")
 
-	arch := sdl_install_options(SDL3, .Linux, false, false, true, false, false)
+	arch := sdl_install_options(SDL3, .Linux, false, true, false, false)
 	testing.expect(t, len(arch) == 2 && arch[0].command[1] == "pacman")
 
-	none := sdl_install_options(SDL3, .Linux, false, false, false, false, false)
+	none := sdl_install_options(SDL3, .Linux, false, false, false, false)
 	testing.expect(t, len(none) == 2 && len(none[0].command) == 0)
 }
 
 @(test)
 windows_install_options_include_dll_and_release :: proc(t: ^testing.T) {
 	defer free_all(context.temp_allocator)
-	win := sdl_install_options(SDL3, .Windows, false, false, false, false, false)
+	win := sdl_install_options(SDL3, .Windows, false, false, false, false)
 	testing.expect(t, len(win) == 3)
 	testing.expect(t, win[0].label == "Odin vendor DLL")
 }
@@ -41,16 +36,12 @@ windows_install_options_include_dll_and_release :: proc(t: ^testing.T) {
 @(test)
 ttf_install_options_use_addon_packages :: proc(t: ^testing.T) {
 	defer free_all(context.temp_allocator)
-	darwin := sdl_install_options(SDL3_TTF, .Darwin, true, false, false, false, false)
-	testing.expect(t, darwin[0].display == "brew install sdl3_ttf")
-	testing.expect(t, len(darwin[0].command) == 3 && darwin[0].command[2] == "sdl3_ttf")
-
-	linux := sdl_install_options(SDL3_TTF, .Linux, false, true, true, true, false)
+	linux := sdl_install_options(SDL3_TTF, .Linux, true, true, true, false)
 	testing.expect(t, linux[0].display == "sudo apt-get install -y libsdl3-ttf-dev")
 	testing.expect(t, linux[1].display == "sudo pacman -S sdl3_ttf")
 	testing.expect(t, linux[2].display == "sudo dnf install -y SDL3_ttf-devel")
 
-	win := sdl_install_options(SDL3_TTF, .Windows, false, false, false, false, false)
+	win := sdl_install_options(SDL3_TTF, .Windows, false, false, false, false)
 	testing.expect(t, win[1].display == "https://github.com/libsdl-org/SDL_ttf/releases")
 	testing.expect(t, win[2].display == "vcpkg install sdl3-ttf")
 }
@@ -58,7 +49,7 @@ ttf_install_options_use_addon_packages :: proc(t: ^testing.T) {
 @(test)
 parse_install_choice_handles_numbers_yes_and_skips :: proc(t: ^testing.T) {
 	defer free_all(context.temp_allocator)
-	opts := sdl_install_options(SDL3, .Darwin, true, false, false, false, false)
+	opts := sdl_install_options(SDL3, .Linux, true, false, false, false)
 
 	_, empty_ok := parse_install_choice("\n", opts)
 	testing.expect(t, !empty_ok)

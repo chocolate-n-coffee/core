@@ -1,5 +1,4 @@
 """Select a desktop adapter without changing framework imports or source files."""
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -12,7 +11,7 @@ SHARED = ("contracts", "ports", "layout", "workspace", "effects_queue", "effects
 
 def compile_odin(args):
     packages = ROOT / "packages"
-    if sys.platform != "darwin" or os.getenv("CNC_BACKEND") == "sdl":
+    if sys.platform != "darwin":
         return subprocess.call(["odin", *args, f"-collection:cnc={packages}"])
     testing = any(flag.startswith("-define:CNC_") and "_SMOKE=true" in flag for flag in args)
     (ROOT / "build").mkdir(exist_ok=True)
@@ -38,6 +37,13 @@ def compile_odin(args):
         defines = ["-DCNC_GPU_SMOKE"] if "-define:CNC_GPU_SMOKE=true" in args else []
         if "-define:CNC_SCROLL_BENCH=true" in args:
             defines.append("-DCNC_SCROLL_BENCH")
+        if "-define:CNC_SIDEBAR_BENCH=true" in args:
+            defines.append("-DCNC_SIDEBAR_BENCH")
+        if "-define:CNC_BENCH_WINDOW=true" in args:
+            defines.append("-DCNC_BENCH_WINDOW")
+            args.remove("-define:CNC_BENCH_WINDOW=true")
+        if "-define:CNC_FIRST_FRAME=true" in args:
+            defines.append("-DCNC_FIRST_FRAME")
         for source in sorted(MAC.glob("*.m")):
             if source.name == "probes.m" and not testing:
                 continue

@@ -59,6 +59,7 @@ int main(int argc, char **argv) {
         usleep(2000);
     }
     double shown = now()-start;
+    if (getenv("CNC_FIRST_FRAME")) fprintf(stderr,"start %.6f\n",start);
     if (idle) sleep(10);
     else usleep(500000);
     struct rusage_info_v4 initial, info;

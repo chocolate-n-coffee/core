@@ -1,0 +1,10 @@
+workload,round,app,cpu_ms,p50_ms,p95_ms,p99_ms,max_ms
+typing,1,GPUI-activate,timeout,,,,
+typing,2,GPUI-activate,timeout,,,,
+typing,3,GPUI-activate,timeout,,,,
+scroll,1,CNC,776.778,8.734771,25.084292,25.619834,1013.503542
+scroll,1,CNC3,667.419,8.538541500000001,16.774292,17.370125,1017.230916
+scroll,2,CNC3,783.939,8.464125,16.684,17.244375,1007.6035
+scroll,2,CNC,exit -5,,,,
+scroll,3,CNC,676.978,9.2686665,25.654625,26.363708,1017.385083
+scroll,3,CNC3,466.517,9.1499795,17.207,20.365583,1017.104625

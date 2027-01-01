@@ -15,7 +15,6 @@ Surface :: struct {
 	loop: ^Surface_Loop,
 	renderer: ^sdl.Renderer,
 	painting, dirty, closing: bool,
-	light: Light_Surface,
 	ime_area: Maybe(Rect),
 	drag_region: Rect,
 	ime_cursor: f32,
@@ -26,9 +25,6 @@ Surface :: struct {
 // closes or the application receives a quit event.
 run_surfaces :: proc(apps: []Surface_App) -> bool {
 	if len(apps) == 0 || surface_loop_running { return false }
-	when ODIN_OS == .Darwin {
-		if !sdl.IsMainThread() { return false }
-	}
 	surface_loop_running = true
 	defer surface_loop_running = false
 	sdl.SetHint(sdl.HINT_IME_IMPLEMENTED_UI, "composition")
@@ -111,10 +107,8 @@ create_surface :: proc(loop: ^Surface_Loop, app: Surface_App) -> ^Surface {
 	surface := new(Surface)
 	surface^ = {app = app, window = window, id = core.Window_ID(sdl.GetWindowID(window)),
 		loop = loop, dirty = true}
-	canvas_ok: bool
-	if app.gpu {
-		canvas_ok = init_surface_gpu(surface)
-	} else {
+	canvas_ok := init_gpu_canvas(&surface.canvas, window, app.secondary_font, 2 if app.animated else 1)
+	if !canvas_ok {
 		surface.renderer = sdl.CreateRenderer(window, nil)
 		if surface.renderer != nil {
 			canvas_ok = init_canvas(&surface.canvas, surface.renderer, app.secondary_font)
@@ -122,7 +116,6 @@ create_surface :: proc(loop: ^Surface_Loop, app: Surface_App) -> ^Surface {
 	}
 	if !canvas_ok {
 		sdl_error("Initialize canvas")
-		if surface.renderer != nil || app.gpu { destroy_canvas(&surface.canvas) }
 		if surface.renderer != nil { sdl.DestroyRenderer(surface.renderer) }
 		sdl.DestroyWindow(window)
 		free(surface)
@@ -143,7 +136,6 @@ destroy_surface_at :: proc(loop: ^Surface_Loop, index: int) {
 	unregister_surface_mailbox(loop.queue, surface.id)
 	discard_surface_timers(loop, surface.id)
 	if surface.app.stopping != nil { surface.app.stopping(surface.app.user, surface) }
-	destroy_light(surface)
 	destroy_canvas(&surface.canvas)
 	if surface.renderer != nil { sdl.DestroyRenderer(surface.renderer) }
 	sdl.DestroyWindow(surface.window)
@@ -181,7 +173,7 @@ surface_exposed :: proc "c" (user: rawptr, event: ^sdl.Event) -> bool {
 		if !loop.busy {
 			if surface := find_surface(loop, core.Window_ID(event.window.windowID)); surface != nil {
 				loop.busy = true
-				if !snapshot_current(surface) { present_surface(surface) }
+				present_surface(surface)
 				loop.busy = false
 			}
 		}
@@ -198,8 +190,7 @@ present_surface :: proc(surface: ^Surface) {
 	defer surface.painting = false
 
 	scale := surface_scale(surface)
-	if surface.app.gpu {
-		if present_light(surface, scale) { return }
+	if surface.renderer == nil {
 		if viewport, draw := begin_gpu_frame(&surface.canvas, scale).?; draw {
 			surface.app.frame(surface.app.user, &surface.canvas, viewport)
 			end_gpu_frame(&surface.canvas)

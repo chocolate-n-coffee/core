@@ -37,6 +37,29 @@ virtual_list :: proc(ctx: ^Build_Context($M), count: int, item_height: f32,
 	return node
 }
 
+// Opt in only for pure builders. Each revision describes all inputs to a
+// group of rows, including bindings. Retained output must own its data.
+tiled_list :: proc(ctx: ^Build_Context($M), count: int, item_height: f32,
+	build: proc(^Build_Context(M), int, rawptr) -> Widget(M),
+	revision: proc(first, count: int, data: rawptr) -> u64, data: rawptr = nil, key: core.ID = 0) -> Widget(M) {
+	node := virtual_list(ctx,count,item_height,build,data,key)
+	node.tile_revision = revision
+	return node
+}
+
+@(private)
+TILE_ROWS :: 8
+
+@(private)
+build_tile :: proc($M:typeid) -> proc(Row_Source(M), ^Build_Context(M)) -> Widget(M) {
+	return proc(source: Row_Source(M), c: ^Build_Context(M)) -> Widget(M) {
+		w := source.list
+		rows := make([]Widget(M),min(TILE_ROWS,w.item_count-source.index),c.allocator)
+		for &row,i in rows { row = w.item(c,source.index+i,w.item_data) }
+		return Widget(M){children=rows}
+	}
+}
+
 @(private)
 materialize_rows :: proc(frame: ^Frame($M), node: ^View_Node(M)) {
 	w, rect, clip := node.widget, node.layout.bounds, node.layout.clip
@@ -50,9 +73,11 @@ materialize_rows :: proc(frame: ^Frame($M), node: ^View_Node(M)) {
 		start = core.sum_seek(w.heights, f64(clip.y - rect.y + node.layout.offset))
 		end = w.item_count
 	}
+	tile: Widget(M)
 	for index in start..<end {
 		y := rect.y + f32(f64(index) * f64(stride) - f64(node.layout.offset))
 		row: Widget(M)
+		cache: ^Node_Cache
 		if w.heights != nil {
 			top := core.sum_prefix(w.heights,index)
 			y = rect.y + f32(top - f64(node.layout.offset))
@@ -62,8 +87,26 @@ materialize_rows :: proc(frame: ^Frame($M), node: ^View_Node(M)) {
 			id := node_id(node.id, 0, index, .Virtual_List)
 			row = retained(&ctx, id, {u64(node.id),u64(index),w.revision,w.heights.revision,u64(transmute(uintptr)w.item)},
 				Row_Source(M){&w,index}, build_row(M))
+		} else if w.tile_revision != nil && frame.rows != nil {
+			first := index - index%TILE_ROWS
+			if index == start || first == index {
+				ctx.scene = frame.rows
+				n := min(TILE_ROWS,w.item_count-first)
+				revision := w.tile_revision(first,n,w.item_data)
+				id := node_id(node.id,0,first,.Virtual_List)
+				tile = retained(&ctx,id,{u64(node.id),u64(first),u64(n),revision,u64(transmute(uintptr)w.item),u64(transmute(u32)stride)},
+					Row_Source(M){&w,first},build_tile(M))
+			}
+			row = tile.children[index-first]
+			if tile.retention != nil {
+				cache = &tile.retention.children[index-first]
+			}
 		} else { row = w.item(&ctx, index, w.item_data) }
-		entry := build_node(frame, row, node.colors, node.zone, node.id, index + 1, node.interactive)
+		// Reuse intrinsic sizes during scrolling. Placement checks absolute
+		// bounds and clipping separately before paint spans can be replayed.
+		valid := cache != nil && cache.measured && cache.scale == frame.canvas.scale &&
+		         cache.interactive == node.interactive
+		entry := build_node(frame, row, node.colors, node.zone, node.id, index + 1, node.interactive, cache, valid)
 		entry.parent = node
 		core.layout_clipped(&entry.layout, {rect.x, y, rect.w, stride}, clip)
 	}
@@ -103,6 +146,7 @@ split_pane :: proc(ctx: ^Build_Context($M), left, right: Widget(M), ratio: f32,
 		box = {width = core.fixed(9), height = core.grow()}}
 	panes := row(ctx, {expanded(left, position), divider, expanded(right, 1 - position)}, align = .Stretch)
 	if limits,ok:=options.?; ok {
+		panes.children[1].paint,panes.children[1].item_data = limits.divider.paint,limits.divider.data
 		panes.split,panes.value = limits,clamp(ratio,0,1)
 		for &child in panes.children { child.box.clip = true }
 		if limits.mode != .Normal {

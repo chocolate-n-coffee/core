@@ -136,6 +136,16 @@ have a matching `Sidebar_Detail` with an icon, compact icon, group heading,
 badge and indentation depth. Include child entries only while their parent
 is expanded. Compact buttons retain the full accessible label and tooltip.
 
+The Workbench benchmark cycles collapse, hide, show and expand five times
+and reports layout and paint time after the first cycle. On an unlocked Mac,
+the [presentation probe](../benchmarks/interaction/README.md#sidebar-presentation)
+also measures synthetic input through Metal presentation. OS input delivery
+is outside the measurement.
+
+```sh
+python3 packages/platform/macos/build.py test apps/workbench -define:CNC_SIDEBAR_BENCH=true -define:ODIN_TEST_INLINE=true -o:speed -out:build/sidebar-bench
+```
+
 ## Verify
 
 ```sh
@@ -289,6 +299,8 @@ Set `tokens.panel` for cards or call `app.panel(child, theme.Panel_Style{fill=p.
 
 Bind `row.row_interaction` to an `app.Row_Interaction` per stable row key. Combine `hovered`, `focus_within` and application menu state to decide whether to reveal actions. Make the main button keyboard reachable and let a click or tap pin the actions. The Rows example also clears stale hover when recycling or scrolling a row away.
 
+Keep each handle at a stable address across reordering and filtering. Release it only after the first frame without the row has completed, when the session has cleared hover and focus. For cached rows, invalidate any tile retaining the handle before releasing it. Change the tile revision on reorder, filtering, expansion, selection, label or action changes. Allocate retained strings in the row builder's context or keep them alive for the entire cache lifetime.
+
 ### Workspace motion
 
 Keep one `app.Transition` for each property. Call `app.retarget(&width, ctx.clock, target, 240)` during layout and return `width.running` from the application animation callback. The first target initializes immediately. Later changes sample the old curve at the current time before reversing. A repeated target leaves timing alone. Reduced motion and zero duration settle immediately.
@@ -297,6 +309,18 @@ Keep one `app.Transition` for each property. Call `app.retarget(&width, ctx.cloc
 
 Pass a separate `app.Selection` to each `app.suggestions` or `app.command_palette`. Filter the choices before building the view. Disabled choices and zero keys are skipped. Up and Down wrap, Enter activates one choice, and Escape sends the dismiss message. Preserve the same field slot when hiding the inline list so the draft and focus survive. During IME composition the editor owns the keys.
 
+For a custom layout, use `parts := app.suggestion_parts(ctx, field, choices, &selection, dismiss)`. Place `parts.field` and `parts.results` in the same frame. Both share selection and keyboard handling. The existing `app.suggestions` arranges them vertically.
+
 ### Workspace split panes
 
-Pass `options=app.Split_Options{min_left=200, min_right=160, max_right=440, mode=mode}` to `app.split_pane`. Zero maxima are unbounded. The divider takes up to nine points. If minimums exceed the remaining space, both shrink proportionally. If both maxima fit with space left over, the unused strip stays at the end. Use Collapse_Left, Collapse_Right, Maximize_Left or Maximize_Right to hide one side. Keep the last ratio in the model and return to Normal to restore it at the current width. Only user resizing emits a new ratio.
+Pass `options=app.Split_Options{min_left=200, min_right=160, max_right=440, mode=mode}` to `app.split_pane`. Zero maxima are unbounded. The default divider takes up to nine points. If minimums exceed the remaining space, both shrink proportionally. If both maxima fit with space left over, the unused strip stays at the end. Use Collapse_Left, Collapse_Right, Maximize_Left or Maximize_Right to hide one side. Keep the last ratio in the model and return to Normal to restore it at the current width. Only user resizing emits a new ratio.
+
+Set `options.divider = app.Divider_Style{hit_width=12, thickness=1, normal=p.border, hover=p.ink, dragging=p.focus}` to keep a thin rule easy to grab. A custom `paint` callback replaces the whole divider drawing and receives `data`. Layout and keyboard resizing remain built in.
+
+### Custom sidebar content
+
+Pass `app.sidebar_container(ctx, content, header=search, footer=account, compact=rail, options=options)` as scaffold navigation. The middle widget fills the remaining height. Supply a scroll view or virtual list there for long content. The scaffold handles resizing, animation, reduced motion and narrow drawers. Omitting the compact widget disables collapse. Hiding the sidebar remains available.
+
+### Web integration
+
+Set `widget.integration_id = "tools-panel"` to select a DOM widget with `[data-cnc-id="tools-panel"]` in development and production. Choose a unique, stable value independent of the label. Keep using widget keys for framework identity. Wrapped text with an explicit line height supports DOM selection. Use `app.on_surface(widget, .Native)` inside a canvas parent to request a DOM element. Canvas-only drawing has no per-item DOM selector.

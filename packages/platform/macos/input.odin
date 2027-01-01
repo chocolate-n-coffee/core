@@ -1,8 +1,15 @@
 package cnc_ui
 
+import rendering "cnc:domain/rendering"
 import core "cnc:cnc_core"
 
 KEY_F12 :: u32(0xf70f)
+
+// Host-only events follow the native input kinds in view.h.
+@(private)
+WINDOW_OCCLUDED :: 23
+@(private)
+WINDOW_REVEALED :: 24
 
 @(private)
 Mac_Input :: struct {
@@ -16,6 +23,17 @@ receive_input :: proc "c" (user: rawptr, i: ^Mac_Input) -> bool {
 	host := cast(^Surface)user
 	context = host.ctx
 	if host.closing { return false }
+	if i.kind == WINDOW_OCCLUDED || i.kind == WINDOW_REVEALED {
+		visible := i.kind == WINDOW_REVEALED
+		if rendering.visibility(&host.schedule,visible) {
+			if visible { cnc_wake() }
+			else {
+				host.canvas.waiting = false
+				cnc_wait_for_layout(host.window,false)
+			}
+		}
+		return true
+	}
 	if i.kind == 22 { // QueryDivider
 		return host.buttons == {.Left} && host.app.dragging_divider != nil && host.app.dragging_divider(host.app.user)
 	}

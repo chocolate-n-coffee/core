@@ -9,7 +9,7 @@ typedef struct {
 typedef bool (*Receiver)(void *,Input *);
 enum { Move, Down, Up, Enter, Leave, Scroll, KeyDown, KeyUp, Text, Editing,
        Focus, Blur, Close, Scale, Theme, Clipboard, DropBegin, DropPosition,
-       DropFile, DropText, DropComplete, Redraw, QueryDivider };
+       DropFile, DropText, DropComplete, Redraw, QueryDivider, Occluded, Revealed };
 @interface CNCView : NSView <NSTextInputClient,NSWindowDelegate,NSDraggingDestination>
 @property void *host;
 @property Receiver receive;

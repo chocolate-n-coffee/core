@@ -15,7 +15,9 @@ Canvas :: struct {
 
 foreign {
 	cnc_canvas :: proc(font: rawptr,n: int,secondary: rawptr,m: int) -> rawptr ---
-	cnc_begin :: proc(c: rawptr, window: ^NS.Window, w,h,scale: f32, gpu,animated: bool) -> i32 ---
+	cnc_begin :: proc(c: rawptr, window: ^NS.Window, w,h,scale: f32, gpu,animated,expired: bool) -> i32 ---
+	cnc_refresh_phase :: proc(c: rawptr,period: f64) -> f64 ---
+	cnc_present_interactive :: proc(c: rawptr) ---
 	cnc_finish :: proc(c: rawptr) -> bool ---
 	cnc_png :: proc(c: rawptr, path: cstring) -> bool ---
 	cnc_clip :: proc(c: rawptr,x,y,w,h: f32) ---
@@ -33,8 +35,8 @@ init_canvas :: proc(c: ^Canvas, secondary: []byte) -> bool {
 	return c.handle!=nil
 }
 destroy_canvas :: proc(c: ^Canvas) { cnc_release(c.handle); c^ = {} }
-begin_canvas :: proc(c: ^Canvas, window: ^NS.Window, w,h,scale: f32, gpu: bool, animated := false) -> bool {
-	mode := cnc_begin(c.handle,window,w,h,scale,gpu,animated)
+begin_canvas :: proc(c: ^Canvas, window: ^NS.Window, w,h,scale: f32, gpu: bool, animated := false, expired := false) -> bool {
+	mode := cnc_begin(c.handle,window,w,h,scale,gpu,animated,expired)
 	if mode<0 { return false }
 	c.waiting = mode==2
 	if c.waiting { return true }
@@ -42,9 +44,19 @@ begin_canvas :: proc(c: ^Canvas, window: ^NS.Window, w,h,scale: f32, gpu: bool, 
 	c.frame += 1
 	return true
 }
+refresh_phase :: proc(host: ^Surface, period_ns: u64) -> i64 {
+	phase := cnc_refresh_phase(host.canvas.handle, f64(period_ns)/1e9)
+	return i64(phase * 1e9) if phase >= 0 else -1
+}
+present_interactive :: proc(c: ^Canvas) { cnc_present_interactive(c.handle) }
+prepare_next_frame :: proc(c: ^Canvas) { if c.metal { cnc_prepare_drawable(c.handle) } }
 canvas_batch_count :: proc(c: ^Canvas) -> int { return cnc_count(c.handle) }
 bind_canvas :: proc(target: ^app.Canvas, canvas: ^Canvas) {
 	target.user,target.scale = canvas,canvas.scale
+	// A negative radius tags a fourth-power corner inside the native command stream.
+	target.continuous_rect = proc(port:^app.Canvas, r:core.Rect, radius,stroke:f32, color:theme.Color) {
+		cnc_rect((cast(^Canvas)port.user).handle,r.x,r.y,r.w,r.h,-radius,stroke,transmute(u32)color)
+	}
 	target.begin_glass = proc(port: ^app.Canvas, r: core.Rect, radius: f32, color: theme.Color) -> bool {
 		return cnc_begin_glass((cast(^Canvas)port.user).handle,r.x,r.y,r.w,r.h,radius,transmute(u32)color)
 	}
@@ -63,7 +75,7 @@ bind_canvas :: proc(target: ^app.Canvas, canvas: ^Canvas) {
 }
 fill :: proc(c: ^Canvas, r: Rect, color: Color) { fill_rounded(c,r,0,color) }
 fill_rounded :: proc(c: ^Canvas,r: Rect,radius: f32,color: Color) {
-	cnc_rect(c.handle,r.x,r.y,r.w,r.h,radius,0,transmute(u32)color)
+	cnc_rect(c.handle,r.x,r.y,r.w,r.h,max(0,radius),0,transmute(u32)color)
 }
 stroke_rect :: proc(c: ^Canvas,r: Rect,width: f32,color: Color) {
 	if width>0 { cnc_rect(c.handle,r.x,r.y,r.w,r.h,0,width,transmute(u32)color) }
@@ -111,3 +123,27 @@ present_offscreen :: proc(t: ^Offscreen) -> bool {
 	return cnc_finish(t.canvas.handle) && begin_canvas(&t.canvas,nil,f32(t.width),f32(t.height),1,false)
 }
 save_offscreen :: proc(t: ^Offscreen,path: cstring) -> bool { return cnc_png(t.canvas.handle,path) }
+
+foreign {
+	cnc_overlay :: proc(c:rawptr,key,revision:u64,x,y,w,h,opacity,duration:f32,source:rawptr) -> i32 ---
+}
+
+// A macOS window overlay is a decorative layer above the base canvas.
+// Submit each key once per frame. Omit it to remove it. Change revision
+// whenever the drawing or its inputs change. The callback draws locally.
+retained_overlay :: proc(c:^Canvas, key, revision:u64, r:Rect, opacity, duration_seconds:f32,
+	draw:proc(^Canvas,Rect,rawptr), data:rawptr=nil) -> bool {
+	if c.handle==nil || key==0 || draw==nil || !(r.w>0 && r.h>0 && c.scale>0) ||
+	   !(r.w*c.scale<=8192 && r.h*c.scale<=8192 && r.w*r.h*c.scale*c.scale<=16777216) ||
+	   !(abs(r.x)<=max(f32) && abs(r.y)<=max(f32) && opacity>=0 && opacity<=1 &&
+	     duration_seconds>=0 && duration_seconds<=max(f32)) { return false }
+	status := cnc_overlay(c.handle,key,revision,r.x,r.y,r.w,r.h,opacity,duration_seconds,nil)
+	if status >= 0 { return status==1 }
+	local: Canvas
+	if !init_canvas(&local,nil) { return false }
+	defer destroy_canvas(&local)
+	if !begin_canvas(&local,nil,r.w,r.h,c.scale,false) { return false }
+	draw(&local,{0,0,r.w,r.h},data)
+	if !cnc_finish(local.handle) { return false }
+	return cnc_overlay(c.handle,key,revision,r.x,r.y,r.w,r.h,opacity,duration_seconds,local.handle)==1
+}

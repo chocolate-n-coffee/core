@@ -45,6 +45,15 @@ stats :: proc(s: ^Scheduler) -> Frame_Stats {
 		data[(s.count*99-1)/100],data[s.count-1]}
 }
 
+// Phase is the elapsed time since the last display refresh modulo the
+// period. Aim for the compositor's next latch with half a period to encode.
+@(private)
+refresh_delay :: proc(phase, budget: u64) -> time.Duration {
+	delay := (budget + budget/2 - phase%budget)%budget
+	if delay < budget/4 { delay += budget }
+	return time.Duration(delay)
+}
+
 @(private)
 schedule_animation :: proc(d: ^Desktop($S,$M,$C), start: u64) {
 	s := &d.scheduler
@@ -60,6 +69,13 @@ schedule_animation :: proc(d: ^Desktop($S,$M,$C), start: u64) {
 	}
 	if d.pending != 0 { return }
 	delay := next_frame(s,start,now,budget)
+	when ODIN_OS == .Darwin {
+		if d.session.sidebar.animating && d.app.max_fps == 0 {
+			if phase := ui.refresh_phase(d.host,budget); phase >= 0 {
+				delay = refresh_delay(u64(phase),budget)
+			}
+		}
+	}
 	d.pending = ui.schedule_surface_timer(d.host,delay,
 		proc(host: ^ui.Surface, data: rawptr) {
 			(cast(^Desktop(S,M,C))data).pending = 0

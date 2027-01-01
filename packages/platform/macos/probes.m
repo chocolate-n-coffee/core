@@ -1,4 +1,10 @@
 #import "view.h"
+// A background test runner may never receive activation. Let the synthetic
+// first click reach the test view through the regular AppKit dispatch path.
+@implementation CNCView (ProbeInput)
+-(BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
+@end
+
 void cnc_test_key(NSWindow *w, unsigned short ch) {
     NSString *s=[NSString stringWithCharacters:&ch length:1];
     NSEvent *event=[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:w.windowNumber context:nil characters:s charactersIgnoringModifiers:s isARepeat:NO keyCode:0];
@@ -10,6 +16,10 @@ bool cnc_test_text(NSWindow *w) {
     [v setMarkedText:@"é" selectedRange:NSMakeRange(0,0) replacementRange:NSMakeRange(NSNotFound,0)];
     [v insertText:@"Café" replacementRange:NSMakeRange(NSNotFound,0)];
     return true;
+}
+void cnc_test_visible(NSWindow *window,bool visible) {
+    if(visible) [window orderFront:nil];
+    else [window orderOut:nil];
 }
 void cnc_test_resize(NSWindow *w,int x,int y) { [w setContentSize:NSMakeSize(x,y)]; }
 

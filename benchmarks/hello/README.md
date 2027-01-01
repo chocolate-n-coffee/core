@@ -1,6 +1,39 @@
 # One static text node on macOS
 
-See [the CNC 0.17 native three-way run](V017.md) for current results. The older painted-carrier setup follows.
+## Native CNC and GPUI
+
+See the [scrolling, typing and first-frame comparisons](../interaction/README.md)
+and the earlier [adaptive rendering measurements](ADAPTIVE.md) on Apple M4.
+
+Run on an unlocked Mac with Odin and Cargo on PATH. Each app requests
+402 × 700 pt. The runner alternates order for 12 measured pairs after
+a warmup. It records window detection and process memory at 1.5 seconds.
+The idle run uses two pairs with CPU sampled over seconds 10–22.
+The CSVs are written to `build/appkit-gpui.csv` and
+`build/appkit-gpui-idle.csv`. Window detection can precede glyph presentation.
+
+```sh
+mkdir -p build
+python3 packages/platform/macos/build.py build benchmarks/hello -define:APPKIT_SIZE=true -o:speed -out:build/cnc-native-hello
+clang -O2 -fobjc-arc -framework Foundation -framework CoreGraphics benchmarks/hello/measure.m -o build/measure
+build/measure --check-clock
+cargo build --release --locked --manifest-path benchmarks/hello/gpui/Cargo.toml --target-dir build/gpui-native
+python3 benchmarks/hello/run.py --gpui
+python3 benchmarks/hello/run.py --gpui --idle
+```
+
+The editor test enqueues 240 synthetic text inputs via the host timer.
+It measures enqueue to frame inspection, excluding presentation and OS input delivery.
+
+```sh
+python3 packages/platform/macos/build.py build benchmarks/editor -o:speed -out:build/editor
+build/editor > build/editor.csv
+```
+
+## Archived comparisons
+
+[The CNC 0.17 native three-way run](V017.md) and the painted-carrier
+instructions below describe earlier versions with SDL support on macOS.
 
 Run from the CNC repository root. Use an unlocked Mac and a local checkout
 of expo/exact at 87e54bef2 with its Contract compiler built. Both processes

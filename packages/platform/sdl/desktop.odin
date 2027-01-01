@@ -1,4 +1,5 @@
-package desktop
+#+build !darwin
+package sdl_desktop
 
 import sdl "vendor:sdl3"
 

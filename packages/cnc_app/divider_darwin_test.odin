@@ -12,7 +12,7 @@ when #config(CNC_APP_SMOKE, false) {
 		Probe :: struct {
 			host: ^ui.Surface,
 			x,y: f32,
-			scheduled, sampled: bool,
+			scheduled, sampled, keyboard: bool,
 			ratios: [dynamic]f32,
 		}
 		p: Probe
@@ -24,6 +24,11 @@ when #config(CNC_APP_SMOKE, false) {
 			update=proc(_: f32,value: f32) -> (f32,Maybe(int)) { return value,nil },
 			view=proc(ratio: f32,c: ^Build_Context(f32)) -> Widget(f32) {
 				return split_pane(c,text(c,"Left"),text(c,"Right"),ratio,proc(v:f32)->f32{return v},key=42)
+			},
+			on_key=proc(user:rawptr,_:^ui.Surface,_:state.Ref(f32),event:ui.Native_Event)->bool {
+				if event.kind!=.Key_Down || event.key!=.Tab { return false }
+				(cast(^Probe)user).keyboard=true
+				return true
 			},
 			ready=proc(user:rawptr,h:^ui.Surface,a:^state.Actor(f32,f32,int)) {
 				(cast(^Probe)user).host = h
@@ -38,6 +43,7 @@ when #config(CNC_APP_SMOKE, false) {
 				for n in nodes {
 					if n.kind != .Divider { continue }
 					p.scheduled = true
+					ui.test_key(p.host,.Tab)
 					p.x,p.y = n.bounds.x+n.bounds.w/2,n.bounds.y+n.bounds.h/2
 					_ = ui.schedule_surface_timer(p.host,100*time.Millisecond,proc(h:^ui.Surface,data:rawptr) {
 						p := cast(^Probe)data
@@ -48,7 +54,9 @@ when #config(CNC_APP_SMOKE, false) {
 				}
 			},
 		})
-		testing.expect(t,ok && p.sampled)
+		testing.expect(t,ok)
+		testing.expect(t,p.sampled)
+		testing.expect(t,p.keyboard)
 		testing.expect_value(t,len(p.ratios),4)
 		if len(p.ratios)==4 {
 			testing.expect_value(t,p.ratios[1],f32(0.55))

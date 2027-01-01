@@ -25,7 +25,7 @@ From Exact's checkout with its pinned Rust toolchains and Bun installed, run
 local client path it prints for HELLO_APP. From CNC's root run
 
 ```sh
-odin build benchmarks/hello -collection:cnc=packages -define:APPKIT_SIZE=true -o:speed -out:build/cnc-native-hello
+python3 packages/platform/macos/build.py build benchmarks/hello -define:APPKIT_SIZE=true -o:speed -out:build/cnc-native-hello
 strip -x build/cnc-native-hello
 codesign --force --sign - build/cnc-native-hello
 clang -O2 -fobjc-arc -framework Foundation -framework CoreGraphics benchmarks/hello/measure.m -o build/measure

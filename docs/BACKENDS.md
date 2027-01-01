@@ -9,15 +9,14 @@ shared contracts. The directory is discarded after Odin exits. The build
 does not install libraries or modify the shared sources. The generated
 starter includes its own driver and adapter.
 
-Direct Odin invocations with `-collection:cnc=packages` use the SDL package.
-Set `CNC_BACKEND=sdl` to use this path with the CLI. Keep SDL3 and SDL3_ttf
-installed for this comparison. Windows and Linux were type-checked only.
-Low-level callbacks accessing SDL handles directly remain specific to SDL.
+On macOS, use the driver even for direct benchmark builds. Linux and
+Windows use SDL3 and SDL3_ttf. Older macOS comparisons with SDL below
+describe archived builds.
 
 The application owns the canvas and service contracts. The platform packages
 translate measurements, input and drawing calls. The domain has no platform
-imports. The macOS host shares the queue, timers and presentation policy with
-SDL. The browser runs its own event loop and shares the Workbench sample
+imports. The macOS and SDL hosts share the queue and timers. The macOS host
+uses the [per-window policy](DESKTOP.md#renderer-selection). The browser runs its own event loop and shares the Workbench sample
 views, state transitions, session and layout engine.
 
 ## 0.0.32 drawable acquisition
@@ -133,18 +132,8 @@ The native path was slower in this run. Further investigation should separate
 display synchronization, drawable waits, and the cost of creating label
 textures. These measurements do not establish which contributed most.
 
-Run from an unlocked Mac with Odin on PATH.
-
-```sh
-python3 packages/platform/macos/build.py build benchmarks/hello -o:speed -out:build/hello-appkit
-odin build benchmarks/hello -collection:cnc=packages -o:speed -out:build/hello-sdl
-clang -O2 -fobjc-arc -framework Foundation -framework CoreGraphics benchmarks/hello/measure.m -o build/measure
-python3 benchmarks/hello/compare_backends.py
-for backend in appkit sdl; do
-  CNC_BACKEND=$backend python3 packages/platform/macos/build.py test apps/workbench \
-    -define:CNC_SCROLL_BENCH=true -define:ODIN_TEST_INLINE=true -o:speed -out:build/scroll-$backend
-done
-```
+See the [current native benchmark instructions](../benchmarks/hello/README.md)
+to measure the AppKit host on an unlocked Mac.
 
 The native tests exercise detached windows, resize, focus, marked and
 committed text, worker replies, timers and retained drawing. The GPU smoke

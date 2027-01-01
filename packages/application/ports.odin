@@ -13,6 +13,8 @@ Canvas :: struct {
 	text: proc(c: ^Canvas, value: string, x, y, size: f32, color: theme.Color, width := f32(1e9), face := core.Typeface.UI),
 	draw_wrapped: proc(^Canvas, string, core.Rect, f32, theme.Color, core.Typeface),
 	fill: proc(^Canvas, core.Rect, theme.Color),
+	// Optional continuous corners. A zero stroke fills the rectangle.
+	continuous_rect: proc(^Canvas, core.Rect, f32, f32, theme.Color),
 	fill_rounded: proc(^Canvas, core.Rect, f32, theme.Color),
 	stroke_rect: proc(^Canvas, core.Rect, f32, theme.Color),
 	set_clip: proc(^Canvas, core.Rect),

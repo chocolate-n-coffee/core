@@ -1,6 +1,7 @@
 """Exercise bundled adapters from a clean checkout-independent starter."""
 import json
 import os
+import plistlib
 from pathlib import Path
 import subprocess
 import sys
@@ -24,8 +25,28 @@ with tempfile.TemporaryDirectory() as temp:
 
     command("build","--target","web",error="Missing web platform")
     if sys.platform == "darwin":
-        command("build","--target","macos")
+        # A stale backend setting must never re-enable the SDL host.
+        subprocess.run([cli, "build", "--target", "macos"], cwd=project,
+                       env=dict(os.environ, CNC_BACKEND="sdl"), check=True)
+        contents = project/"build/Example.app/Contents"
+        info = plistlib.loads((contents/"Info.plist").read_bytes())
+        assert info["CFBundleName"] == "Example" and info["CFBundleVersion"] == "1.0.0"
+        assert info["CFBundleIdentifier"] == "local.cnc.Example"
+        assert (contents/"Resources"/info["CFBundleIconFile"]).read_bytes().startswith(b"icns")
+        binary = contents/"MacOS"/info["CFBundleExecutable"]
+        assert not (project/"build/app-release").exists()
+        command("build", "--binary")
+        assert (project/"build/app-release").is_file()
+        config = project/"cnc.toml"
+        original = config.read_text()
+        config.write_text(original.replace('name = "Example"', 'name = "../unsafe"'))
+        command("build", error="Invalid app name")
+        config.write_text(original.replace('name = "Example"', 'name = "Coffee Notes"'))
+        libraries = subprocess.check_output(["otool", "-L", binary], text=True)
+        assert "AppKit.framework" in libraries and "SDL" not in libraries, libraries
     (project/"packages/platform/macos").rename(project/"saved-macos")
+    if sys.platform == "darwin":
+        command("build", error="Missing macos platform")
     assert (project/"packages/cnc_state/actor.odin").is_file()
     assert all(not (project/"packages"/name).exists() for name in ("cnc_router", "charts", "blocks"))
     command("add","charts")
@@ -47,6 +68,7 @@ with tempfile.TemporaryDirectory() as temp:
     if sys.platform == "darwin":
         command("platform","add","macos")
         command("build","--target","macos")
+        assert (project/"build/Coffee Notes.app/Contents/Info.plist").exists()
         (project/"packages/platform/macos").rename(project/"reinstalled-macos")
     command("platform","add","web")
     command("build","--target","web")

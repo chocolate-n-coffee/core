@@ -56,7 +56,7 @@ The preview approximates the article and does not render the site theme.
 ## Verify
 
 ```sh
-odin test examples/inkwell/desktop -collection:cnc=packages -out:build/inkwell-test
+python3 packages/platform/macos/build.py test examples/inkwell/desktop -out:build/inkwell-test
 npm --prefix examples/inkwell/web run build
 ```
 
@@ -65,6 +65,6 @@ against a disposable EmDash blog on port 4439 with setup complete and a
 sample post. The preview writes build/preview.png and logs the test model.
 
 ```sh
-INKWELL_URL=http://127.0.0.1:4439 odin test examples/inkwell/desktop -collection:cnc=packages -define:INKWELL_FIXTURE=true -out:build/inkwell-fixture-test
+INKWELL_URL=http://127.0.0.1:4439 python3 packages/platform/macos/build.py test examples/inkwell/desktop -define:INKWELL_FIXTURE=true -out:build/inkwell-fixture-test
 INKWELL_URL=http://127.0.0.1:4439 examples/inkwell/run --smoke
 ```

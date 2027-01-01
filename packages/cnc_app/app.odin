@@ -16,8 +16,6 @@ Panel :: struct($S,$M: typeid) {
 	inspect_frame: proc(rawptr, Frame_Profile, []Semantic_Node),
 }
 
-Render_Mode :: enum { Automatic, GPU }
-
 Application :: struct($S, $M, $C: typeid) {
 	title: cstring,
 	secondary_font: []byte,
@@ -34,6 +32,7 @@ Application :: struct($S, $M, $C: typeid) {
 	user: rawptr,
 	effect: proc(rawptr, ^ui.Surface, state.Ref(M), C),
 	ready: proc(rawptr, ^ui.Surface, ^state.Actor(S, M, C)),
+	on_key: proc(rawptr, ^ui.Surface, state.Ref(M), ui.Native_Event) -> bool,
 	native: proc(rawptr, ^ui.Surface, state.Ref(M), ui.Native_Event) -> bool,
 	mode: theme.Mode,
 	commands: []Command(M),
@@ -43,7 +42,6 @@ Application :: struct($S, $M, $C: typeid) {
 	transparent_titlebar, accessibility, view_menu, tray: bool,
 	animate: proc(S, Clock) -> bool,
 	max_fps: int,
-	render_mode: Render_Mode,
 	reload_valid: proc(S) -> bool,
 	inspect_frame: proc(rawptr, Frame_Profile, []Semantic_Node),
 	light, dark: Maybe(theme.Theme),
@@ -88,8 +86,7 @@ run :: proc(spec: Application($S, $M, $C)) -> bool {
 	defer application.destroy_session(&desktop.session)
 	return ui.run_surface({
 		title = spec.title, secondary_font = spec.secondary_font, minimum = spec.minimum,
-		width = spec.width, height = spec.height, gpu = true, user = &desktop,
-		adaptive = spec.render_mode == .Automatic && spec.animate == nil,
+		width = spec.width, height = spec.height, user = &desktop,
 		animated = spec.animate != nil,
 		ready = proc(user: rawptr, host: ^ui.Surface) {
 			current := cast(^Desktop(S, M, C))user
@@ -122,6 +119,7 @@ run :: proc(spec: Application($S, $M, $C)) -> bool {
 			current.tokens = tokens
 			current.session.clock = {ui.ticks_ms() - current.start, app.reduced_motion}
 			current.session.clock.reduced_motion ||= desktop_reduced_motion()
+			was_moving := current.session.sidebar.animating || current.session.sidebar.pending
 			if current.session.sidebar.pending {
 				hz := ui.surface_refresh_rate(current.host)
 				current.session.sidebar.lead_ms = u64(1000 / clamp(hz,60,360) + 0.5)
@@ -134,7 +132,18 @@ run :: proc(spec: Application($S, $M, $C)) -> bool {
 				header=app.unified_titlebar, native_titlebar=bar)
 			when ODIN_OS == .Darwin {
 				if app.unified_titlebar != nil {
-					ui.titlebar_input(current.host, current.session.titlebar_height, current.session.frame.controls[:])
+					frame := &current.session.frame
+					if frame.modal || frame.popup_dismiss != nil {
+						ui.capture_titlebar(current.host, viewport.w, current.session.titlebar_height)
+					} else {
+						ui.titlebar_input(current.host, current.session.titlebar_height, frame.controls[:])
+					}
+				}
+			}
+			when ODIN_OS == .Darwin {
+				if was_moving {
+					ui.present_interactive(canvas)
+					if current.session.sidebar.animating { ui.prepare_next_frame(canvas) }
 				}
 			}
 			if app.accessibility {
@@ -174,6 +183,9 @@ run :: proc(spec: Application($S, $M, $C)) -> bool {
 				}
 			}
 			if current.app.native != nil && current.app.native(current.app.user, host, current.actor.ref, event) { return true }
+			if current.app.on_key != nil && (event.kind == .Key_Down || event.kind == .Key_Up) {
+				if current.app.on_key(current.app.user, host, current.actor.ref, event) { return true }
+			}
 			if !current.session.frame.modal {
 				if msg, ok := shortcut(current.app.commands, event, current.session.navigation.scene.interaction.focused).?; ok { return state.send(current.actor.ref, msg) }
 			}
@@ -196,7 +208,7 @@ sync_panel :: proc(d: ^Desktop($S,$M,$C)) {
 	application.init_session(&d.panel_session,d.actor.ref,d.app.preset,ui.desktop_canvas(),ui.desktop_services())
 	d.panel_host = ui.open_surface(d.host,{
 		title = panel.title, width = 360, height = 480, minimum = {280,300},
-		gpu = true, adaptive = d.app.render_mode == .Automatic, user = d, secondary_font = d.app.secondary_font,
+		user = d, secondary_font = d.app.secondary_font,
 		ready = proc(user: rawptr, host: ^ui.Surface) {
 			current := cast(^Desktop(S,M,C))user
 			current.panel_session.services.user = host

@@ -101,6 +101,10 @@ Subtree_Cache :: struct {
 }
 
 Node_Cache :: struct {
+	// A tile may have been built before this particular row became visible.
+	measured: bool,
+	scale: f32,
+	interactive: bool,
 	children: []Node_Cache,
 	preferred: core.Size,
 	bounds, clip, inherited_clip: core.Rect,

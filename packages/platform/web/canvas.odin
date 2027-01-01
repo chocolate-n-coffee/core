@@ -83,7 +83,7 @@ dispatch :: proc(session: ^app.Session($M),kind: int,x,y,dy: f32,key,mods,n: int
 foreign browser {
 	node :: proc "c" (id,parent: u64, kind,hint: int, x,y,w,h,cx,cy,cw,ch,size,value: f32,
 		label: rawptr,n: int, placeholder: rawptr,pn: int, flags: int, step: f32, limit: int,
-		fill,ink,border: u32, radius: f32, help: rawptr,hn: int,face:int,line:f32,menu,active:u64,shadow:u32,elevation,border_width:f32) -> bool ---
+		fill,ink,border: u32, radius: f32, help: rawptr,hn: int,face:int,line:f32,menu,active:u64,shadow:u32,elevation,border_width:f32,identity:rawptr,identity_len:int,divider_thickness:f32) -> bool ---
 }
 
 presenter :: proc($M: typeid) -> proc(app.Surface_Node(M)) -> bool {
@@ -96,7 +96,7 @@ presenter :: proc($M: typeid) -> proc(app.Surface_Node(M)) -> bool {
 			int(item.on_context!=nil)<<11 | int(item.code)<<12 |
 			int(item.icons.leading!=nil || item.icons.trailing!=nil)<<13 |
 			int(len(item.children)>0)<<14 | int(item.min_rows>0)<<15 |
-			int(item.kind==.Text && item.wrap && item.line_height>0)<<16 | int(item.move_focus)<<17 | int(item.has_focus)<<20 | int(item.panel!=nil)<<18
+			int(item.move_focus)<<17 | int(item.has_focus)<<20 | int(item.panel!=nil)<<18
 		style:=item.panel.? or_else theme.Panel_Style{}
 		flags |= int(style.clip)<<19
 		menu,active:u64
@@ -106,7 +106,7 @@ presenter :: proc($M: typeid) -> proc(app.Surface_Node(M)) -> bool {
 			raw_data(item.label),len(item.label),raw_data(item.placeholder),len(item.placeholder),
 			flags,item.step,item.digit_limit,transmute(u32)info.look.fill,transmute(u32)info.look.ink,
 			transmute(u32)info.look.border,info.look.radius,raw_data(item.hint),len(item.hint),int(item.face),item.line_height,menu,active,
-			transmute(u32)style.shadow,style.elevation,style.border_width)
+			transmute(u32)style.shadow,style.elevation,style.border_width,raw_data(item.integration_id),len(item.integration_id),info.divider_thickness)
 	}
 }
 

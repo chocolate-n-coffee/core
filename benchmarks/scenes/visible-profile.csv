@@ -1,0 +1,5 @@
+build,run,sampled_frames,instances,draw_calls,mean_encode_ms,mean_label_ms,interval_p95_ms,software_frames
+control,1,50,2000050,939920,10.081,19.038,50.104,0
+control,2,50,2000050,939920,10.324,19.221,50.137,0
+control,3,50,2000050,939920,10.219,18.910,50.029,0
+pixel,1,50,2000050,10000,6.512,15.687,34.085,0

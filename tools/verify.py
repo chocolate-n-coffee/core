@@ -76,6 +76,35 @@ report = json.loads(answers[2]["content"][0]["text"])
 assert "Reset workspace" not in labels(report)
 with tempfile.TemporaryDirectory() as folder:
     execute("create", "Example", cwd=folder, stdin=sp.DEVNULL)
+    assert (Path(folder)/"Example/packages/LICENSE").read_bytes() == Path("LICENSE").read_bytes()
+    calls = [
+        ("list_components", {}),
+        ("list_components", {"query": "button"}),
+        ("get_component_api", {"component": "Button"}),
+        ("get_example", {"component": "button"}),
+        ("search_docs", {"query": "renderer selection"}),
+        ("check_layout", {"steps": ["click=Notes"]}),
+        ("check_accessibility", {}),
+        ("compare_screenshot", {"before": [], "after": []}),
+        ("compare_screenshot", {"before": [], "after": ["click=Notes"]}),
+        ("live", {}),
+        ("get_example", {"component": "nonexistent"}),
+        ("compare_screenshot", {"before": []}),
+        ("preview", {"steps": [3]}),
+    ]
+    batch = "".join(json.dumps(dict(jsonrpc="2.0", id=i, method="tools/call",
+                    params=dict(name=name, arguments=args))) + "\n"
+                    for i, (name, args) in enumerate(calls))
+    output = execute("mcp", input=batch, text=True, cwd=Path(folder)/"Example")
+    replies = [json.loads(line) for line in output.splitlines()]
+    assert len(replies) == len(calls)
+    results = [json.loads(r["result"]["content"][0]["text"]) for r in replies[:9]]
+    assert len(results[0]) == 81 and any(c["slug"] == "button" for c in results[1])
+    assert "button :: proc" in results[2]["signature"] and "app.button(" in results[3]["code"]
+    assert results[4][0]["source"] == "docs/DESKTOP.md"
+    assert all(isinstance(r["issues"], list) for r in results[5:7])
+    assert results[7]["identical"] and not results[8]["identical"]
+    assert all("error" in r for r in replies[9:])
     generated = json.loads(execute("inspect", "click=Notes", cwd=Path(folder)/"Example"))
     assert any(n["selected"] and n["label"] == "Notes" for n in generated["nodes"])
 print("Preview, visual replay, commands, benchmark, MCP and starter passed")

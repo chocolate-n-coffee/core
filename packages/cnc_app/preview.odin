@@ -14,7 +14,10 @@ import ui "cnc:cnc_ui"
 // Replays a sequence in an isolated actor. No native callbacks or effects run.
 preview :: proc(spec: Application($S,$M,$C), steps: []string) -> bool {
 	target: ui.Offscreen
-	if !ui.init_offscreen(&target, 1080, 720, spec.secondary_font) { return false }
+	profiling :: #config(CNC_RASTER_BENCH, false)
+	width :: 896 when profiling else 1080
+	height :: 640 when profiling else 720
+	if !ui.init_offscreen(&target, width, height, spec.secondary_font) { return false }
 	defer ui.destroy_offscreen(&target)
 	rt: state.Runtime
 	defer state.shutdown(&rt)
@@ -33,8 +36,15 @@ preview :: proc(spec: Application($S,$M,$C), steps: []string) -> bool {
 	if custom, ok := (spec.dark if spec.mode == .Dark else spec.light).?; ok { tokens = custom }
 	session.clock.reduced_motion = spec.reduced_motion
 	for i := 0; i <= len(steps); i += 1 {
-		app.draw_session(&session, actor.snapshot, spec.view, tokens, {0,0,1080,720}, header=spec.unified_titlebar)
-		if !ui.present_offscreen(&target) { return false }
+		app.draw_session(&session, actor.snapshot, spec.view, tokens, {0,0,width,height}, header=spec.unified_titlebar)
+		when profiling {
+			commands := ui.canvas_batch_count(&target.canvas)
+			start := ui.ticks_ns()
+			if !ui.present_offscreen(&target) { return false }
+			fmt.eprintf("snapshot %d %d\n",commands,ui.ticks_ns()-start)
+		} else {
+			if !ui.present_offscreen(&target) { return false }
+		}
 		if i == len(steps) { break }
 		step := steps[i]
 		switch {

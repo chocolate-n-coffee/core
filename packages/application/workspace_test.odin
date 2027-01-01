@@ -194,3 +194,65 @@ panel_corner_and_shadow_scissors :: proc(t:^testing.T) {
 	paint_node(&parent,{})
 	testing.expect(t,rec.shadow && parent.layout.bounds==child.layout.bounds)
 }
+
+@(test)
+divider_style_separates_line_and_hit_area :: proc(t:^testing.T) {
+	view :: proc(_:int,c:^Build_Context(int))->Widget(int) {
+		p:=c.theme.colors
+		return split_pane(c,text(c,"A"),text(c,"B"),0.5,proc(_:f32)->int{return 0},
+			options=Split_Options{divider={hit_width=15,thickness=1,normal=p.border,hover=p.ink,dragging=p.muted}})
+	}
+	s:Session(int)
+	init_session(&s,{}, {},test_canvas(),{})
+	defer destroy_session(&s)
+	draw_session(&s,0,view,theme.LIGHT,{0,0,415,180},no_paint)
+	bar:=s.frame.nodes[2]
+	testing.expect_value(t,bar.layout.bounds.w,f32(15))
+	_,hover,width:=divider_appearance(bar,{hovered=bar.id})
+	_,drag,_:=divider_appearance(bar,{hovered=bar.id,pressed=bar.id})
+	testing.expect_value(t,width,f32(1))
+	testing.expect_value(t,hover,theme.LIGHT.colors.ink)
+	testing.expect_value(t,drag,theme.LIGHT.colors.muted)
+}
+
+@(test)
+list_identity_survives_reorder_filter_and_reload :: proc(t:^testing.T) {
+	Model :: struct { ids:[3]int, count, revision:int, rows:[4]Row_Interaction, tiled:bool }
+	build :: proc(c:^Build_Context(int),i:int,data:rawptr)->Widget(int) {
+		m:=cast(^Model)data
+		id:=m.ids[i]
+		item:=button(c,"Chat",id+10*m.revision,key=core.ID(id))
+		item.row_interaction=&m.rows[id]
+		return item
+	}
+	view :: proc(m:^Model,c:^Build_Context(int))->Widget(int) {
+		if !m.tiled { return virtual_list(c,m.count,24,build,m,key=100) }
+		return tiled_list(c,m.count,24,build,proc(_, _:int,data:rawptr)->u64 {
+			return u64((cast(^Model)data).revision)
+		},m,key=100)
+	}
+	for tiled in ([2]bool{false,true}) {
+		s:Session(int)
+		init_session(&s,{}, {},test_canvas(),{})
+		defer destroy_session(&s)
+		m:=Model{ids={1,2,3},count=3,tiled=tiled}
+		r:=core.Rect{0,0,240,96}
+		draw_session(&s,&m,view,theme.LIGHT,r,no_paint)
+		first:=s.frame.controls[0].id
+		_ = input_session(&s,{kind=.Move,x=4,y=8})
+		testing.expect(t,surface_focus(&s,first))
+		draw_session(&s,&m,view,theme.LIGHT,r,no_paint)
+		testing.expect(t,m.rows[1].hovered && m.rows[1].focus_within)
+		m.ids,m.revision={2,1,3},1
+		draw_session(&s,&m,view,theme.LIGHT,r,no_paint)
+		testing.expect(t,m.rows[2].hovered && !m.rows[1].hovered && m.rows[1].focus_within)
+		testing.expect_value(t,s.frame.controls[1].id,first)
+		m.ids,m.count,m.revision={3,0,0},1,2
+		draw_session(&s,&m,view,theme.LIGHT,r,no_paint)
+		testing.expect(t,!m.rows[1].focus_within && !m.rows[2].hovered && m.rows[3].hovered)
+		testing.expect(t,&m.rows[1] not_in s.observed && &m.rows[2] not_in s.observed)
+		m.ids,m.count,m.revision={1,3,2},3,3
+		draw_session(&s,&m,view,theme.LIGHT,r,no_paint)
+		testing.expect_value(t,s.frame.by_id[first].widget.on_press.? or_else -1,31)
+	}
+}

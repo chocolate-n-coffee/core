@@ -137,6 +137,7 @@ native_session :: proc(session: ^Session($M), event: core.Native_Event) -> bool 
 			options := frame.controls[frame.popup_first_control:]
 			if next := core.next_focus(options, 0, false); next != 0 {
 				session.navigation.scene.interaction.focused = next
+				session.navigation.scene.interaction.focus_visible = true
 				return true
 			}
 		}
@@ -329,15 +330,15 @@ paint_field :: proc(node: ^View_Node($M), focused: bool) {
 	value := core.text_edit_text(&field.edit)
 	natural := canvas->line_height(size,node.widget.face)
 	h := max(node.widget.line_height,natural)
-	if !focused && value == "" {
+	composition := core.text_edit_composition(&field.edit)
+	if value == "" && (!focused || composition.text == "") {
 		canvas->text(node.widget.placeholder, r.x + 8, r.y + 6 + (h-natural)/2, size, p.muted, r.w - 16,node.widget.face)
-		return
+		if !focused { return }
 	}
 	p.ink = node.widget.foreground.? or_else p.ink
 	caret := field_caret(node)
 	x, y := r.x + gutter(node) + 8 - field.shift_x, r.y + 6 + (h-natural)/2 - field.shift_y
 	selection := core.text_edit_selection(&field.edit)
-	composition := core.text_edit_composition(&field.edit)
 	canvas->set_clip(core.intersect(node.layout.clip, {r.x + gutter(node) + 7, r.y + 4, max(0, r.w - 14 - gutter(node)), max(0, r.h - 8)}))
 	visible := clamp(int((node.layout.clip.y-y)/max(1,h)),0,max(0,len(field.lines)-1))
 	start := field.lines[visible] if len(field.lines)>0 else 0
@@ -350,7 +351,8 @@ paint_field :: proc(node: ^View_Node($M), focused: bool) {
 		if focused && first != last {
 			a := canvas->text_width(line[:first], size, node.widget.face)
 			b := canvas->text_width(line[:last], size, node.widget.face)
-			fill(canvas, {x + a, y, b - a, h}, p.hover)
+			selection_color := p.selection if p.selection.a>0 else p.hover
+			fill(canvas, {x + a, y, b - a, h}, selection_color)
 		}
 		if focused && composition.text != "" && index == line_at(field,selection.start) {
 			before := canvas->text_width(line[:first], size, node.widget.face)

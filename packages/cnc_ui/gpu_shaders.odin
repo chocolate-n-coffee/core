@@ -2,16 +2,11 @@ package cnc_ui
 
 import sdl "vendor:sdl3"
 
-when ODIN_OS == .Darwin {
-	CANVAS_SHADER_FORMATS :: sdl.GPUShaderFormat{.MSL, .SPIRV}
-} else {
-	CANVAS_SHADER_FORMATS :: sdl.GPUShaderFormat{.SPIRV}
-}
+CANVAS_SHADER_FORMATS :: sdl.GPUShaderFormat{.SPIRV}
 
 @(private)
 canvas_shader_format :: proc(available: sdl.GPUShaderFormat) -> sdl.GPUShaderFormat {
 	supported := available & CANVAS_SHADER_FORMATS
-	if .MSL in supported { return {.MSL} }
 	if .SPIRV in supported { return {.SPIRV} }
 	return {}
 }
@@ -27,13 +22,6 @@ create_canvas_pipeline :: proc(device: ^sdl.GPUDevice, format: sdl.GPUTextureFor
 	vertex_bytes := #load("assets/canvas.vert.spv")
 	fragment_bytes := #load("assets/canvas.frag.spv")
 	vertex_entry, fragment_entry := cstring("main"), cstring("main")
-	when ODIN_OS == .Darwin {
-		if .MSL in shader_format {
-			vertex_bytes = #load("assets/canvas.metal")
-			fragment_bytes = vertex_bytes
-			vertex_entry, fragment_entry = "canvas_vertex", "canvas_fragment"
-		}
-	}
 
 	vertex := sdl.CreateGPUShader(device, {
 		code_size = uint(len(vertex_bytes)), code = raw_data(vertex_bytes), entrypoint = vertex_entry,

@@ -9,13 +9,16 @@ when #config(CNC_APP_SMOKE, false) {
 	Smoke_Message :: union {string, int, bool}
 	Smoke_Command :: enum { Paint_Result, Send_Timer }
 	Smoke_State :: struct { text_ok, result_ok, timer_ok: bool }
-	Smoke_Probe :: struct { text_input_active, result_ok, reused: bool }
+	Smoke_Probe :: struct {
+		host: ^ui.Surface,
+		sent_tab, sent_text, text_input_active, result_ok, reused: bool,
+	}
 
 	@(test)
 	native_app_delivers_typed_text_worker_and_timer_events :: proc(t: ^testing.T) {
 		probe: Smoke_Probe
 		ok := run(Application(Smoke_State, Smoke_Message, Smoke_Command){
-			title = "CNC application smoke test", render_mode = .GPU, width = 460, height = 360, user = &probe,
+			title = "CNC application smoke test", width = 460, height = 360, user = &probe,
 			update = proc(before: Smoke_State, message: Smoke_Message) -> (Smoke_State, Maybe(Smoke_Command)) {
 				after := before
 				switch value in message {
@@ -37,22 +40,33 @@ when #config(CNC_APP_SMOKE, false) {
 					})
 				return column(ctx, {field, status})
 			},
-			inspect_frame = proc(user: rawptr, profile: Frame_Profile, _: []Semantic_Node) {
+			inspect_frame = proc(user: rawptr, profile: Frame_Profile, nodes: []Semantic_Node) {
 				probe := cast(^Smoke_Probe)user
 				probe.reused ||= profile.layout_reused > 0 && profile.paint_reused > 0
+				// Drive input from observed layout and focus, independent of startup time.
+				if !probe.sent_tab {
+					probe.sent_tab = true
+					ui.test_key(probe.host,.Tab)
+				} else if !probe.sent_text {
+					for node in nodes {
+						if node.kind != .Text_Field || !node.focused { continue }
+						probe.sent_text = true
+						_ = ui.schedule_surface_timer(probe.host, 0, proc(host: ^ui.Surface, data: rawptr) {
+							(cast(^Smoke_Probe)data).text_input_active = ui.test_text(host)
+						}, user)
+						break
+					}
+				}
 			},
 			ready = proc(user: rawptr, host: ^ui.Surface, actor: ^state.Actor(Smoke_State, Smoke_Message, Smoke_Command)) {
 				_ = state.subscribe(actor, proc(user: rawptr, _: Smoke_Message, before, after: Smoke_State) {
 					probe := cast(^Smoke_Probe)user
-					if after.timer_ok { probe.result_ok = after.text_ok && after.result_ok }
+					if after.timer_ok {
+						probe.result_ok = after.text_ok && after.result_ok
+						ui.close_surface(probe.host)
+					}
 				}, user)
-				_ = ui.schedule_surface_timer(host, 30 * time.Millisecond, proc(host: ^ui.Surface, _: rawptr) {
-					ui.test_key(host,.Tab)
-				})
-				_ = ui.schedule_surface_timer(host, 90 * time.Millisecond, proc(host: ^ui.Surface, data: rawptr) {
-					probe := cast(^Smoke_Probe)data
-					probe.text_input_active = ui.test_text(host)
-				}, user)
+				(cast(^Smoke_Probe)user).host = host
 				_ = ui.schedule_surface_timer(host, 2 * time.Second, proc(host: ^ui.Surface, _: rawptr) { ui.close_surface(host) })
 			},
 			effect = proc(_: rawptr, host: ^ui.Surface, ref: state.Ref(Smoke_Message), command: Smoke_Command) {
@@ -61,7 +75,6 @@ when #config(CNC_APP_SMOKE, false) {
 					_ = worker(host, ref, 29, proc(value: int) -> Maybe(Smoke_Message) { return Smoke_Message(value + 13) })
 				case .Send_Timer:
 					_ = send_after(host, time.Millisecond, ref, Smoke_Message(true))
-					_ = ui.schedule_surface_timer(host, 80 * time.Millisecond, proc(host: ^ui.Surface, _: rawptr) { ui.close_surface(host) })
 				}
 			},
 		})

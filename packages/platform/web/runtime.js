@@ -163,7 +163,7 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
     return Math.max(1,Math.round((probe.scrollHeight-10)/line));
   }
   function node(id,parent,index,hint,x,y,w,h,cx,cy,cw,ch,size,value,p,n,pp,pn,flags,
-                step,limit,fill,ink,border,radius,help,hn,face,line,menu,active,shadow,elevation,borderWidth) {
+                step,limit,fill,ink,border,radius,help,hn,face,line,menu,active,shadow,elevation,borderWidth,identity,identityLen,dividerThickness) {
     const kind=kinds[index], label=read(p,n), enabled=!!(flags&1), selected=!!(flags&2);
     if (!kind) throw Error('Unsupported CNC widget kind '+index);
     if (hint===1 && flags&8) throw Error('Custom painting requires a Canvas surface');
@@ -171,7 +171,7 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
     // Break drawing at a native overlay. Later siblings receive a new layer
     // so a later canvas widget cannot be hidden behind the overlay.
     const decorated=!!(flags&8192);
-    const canvas=!!(decorated || flags&65536 || hint===2 || (hint===0 && (inherited || flags&8)));
+    const canvas=!!(decorated || hint===2 || (hint===0 && (inherited || flags&8)));
     if (!canvas || kind==='Text_Field') contiguous=null;
     const bounds=[x,y,w,h,cx,cy,cw,ch];
     const mask=flags&32?null:masks.get(parent);
@@ -202,6 +202,9 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
       if (!interactive && !(flags&32)) return true;
     }
     el=position(id,tag,kind,...bounds);
+    if (identityLen) el.dataset.cncId=read(identity,identityLen);
+    else delete el.dataset.cncId;
+    el.toggleAttribute('data-wrapped',kind==='Text' && !!(flags&16));
     const panel=!!(flags&262144);
     el.style.boxShadow=panel && elevation>0?`0 ${px(elevation/2)} ${px(elevation)} ${rgba(shadow)}`:'';
     el.style.borderStyle=panel?'solid':'';
@@ -236,6 +239,10 @@ export async function mount(root,{backend='canvas2d',wasm=assets('cnc.wasm'),eff
     el.toggleAttribute('data-autosize',!!(flags&32768));
     el.style.fontFamily=face || flags&32768 ? fontFamily(face) : '';
     el.style.fontWeight=face?fontWeight(face):'';
+    if (kind==='Divider') {
+      const half=px(dividerThickness/2);
+      el.style.backgroundImage=`linear-gradient(90deg,transparent calc(50% - ${half}),${rgba(ink)} calc(50% - ${half}) calc(50% + ${half}),transparent calc(50% + ${half}))`;
+    }
     el.style.lineHeight=(line || flags&32768) ? px(Math.max(line,size*1.3)) : '';
     el.toggleAttribute('data-scroll',!!(flags&512));
     el.toggleAttribute('data-code',!!(flags&4096));

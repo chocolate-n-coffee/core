@@ -276,3 +276,142 @@ asset_downscale_filters_retina_in_premultiplied_color :: proc(t:^testing.T) {
 	paint_glyph(&c,{0,0,1,1},&tokens,&asset,tokens.colors.ink)
 	testing.expect_value(t,result,theme.Color{0,0,255,32})
 }
+
+@(test)
+editing_with_transparent_focus :: proc(t: ^testing.T) {
+	Trace :: struct { hints: int, caret, selection, marked, visible: bool }
+	trace: Trace
+	context.user_ptr = &trace
+	c := test_canvas()
+	c.user = &trace
+	c.set_clip = proc(_: ^Canvas, _: core.Rect) {}
+	c.fill_rounded = proc(_: ^Canvas, _: core.Rect, _: f32, _: theme.Color) {}
+	c.stroke_rect = c.fill_rounded
+	c.fill = proc(c: ^Canvas, _: core.Rect, ink: theme.Color) {
+		p := cast(^Trace)c.user
+		p.caret ||= ink == theme.LIGHT.colors.focus
+		p.selection ||= ink == theme.LIGHT.colors.selection
+	}
+	c.text = proc(c: ^Canvas, s: string, _,_,_: f32, _: theme.Color, _: f32, _: core.Typeface) {
+		p := cast(^Trace)c.user
+		if s == "Hint" { p.hints += 1 }
+		p.marked ||= s == "字"
+	}
+	tokens := theme.LIGHT
+	tokens.colors.hover = tokens.colors.surface
+	tokens.painter = proc(t: ^theme.Theme, v: theme.Variant, state: theme.Visual) -> theme.Appearance {
+		(cast(^Trace)context.user_ptr).visible = state.focus_visible
+		return {fill=t.colors.surface}
+	}
+	field: Field_State
+	defer core.text_edit_destroy(&field.edit)
+	testing.expect(t, core.text_edit_init(&field.edit,"")==nil)
+	node := View_Node(int){id=1, canvas=&c, colors=&tokens, edit=&field, widget={kind=.Text_Field, placeholder="Hint"}}
+	node.layout.bounds = {0,0,180,36}
+	node.layout.clip = node.layout.bounds
+	paint_node(&node,{focused=1,focus_visible=true})
+	testing.expect(t,trace.hints==1 && trace.caret && trace.visible)
+	trace = {}
+	testing.expect(t,insert_field(&node,"abc"))
+	core.text_edit_set_selection(&field.edit,0,3)
+	paint_node(&node,{focused=1,hovered=1})
+	testing.expect(t,trace.hints==0 && trace.selection && trace.caret && !trace.visible)
+	trace = {}
+	testing.expect(t, core.text_edit_apply(&field.edit,.Backspace))
+	paint_node(&node,{focused=1})
+	testing.expect(t,trace.hints==1 && trace.caret)
+	trace = {}
+	_ = core.text_edit_set_composition(&field.edit,"字")
+	paint_node(&node,{focused=1})
+	testing.expect(t,trace.hints==0 && trace.marked && trace.caret)
+	core.text_edit_clear_composition(&field.edit)
+	trace = {}
+	paint_node(&node,{focused=1})
+	testing.expect(t,trace.hints==1 && trace.caret && !trace.marked)
+	_ = core.text_edit_set_composition(&field.edit,"字")
+	testing.expect(t,insert_field(&node,"字"))
+	trace = {}
+	paint_node(&node,{focused=1})
+	testing.expect(t,trace.hints==0 && trace.marked && core.text_edit_composition(&field.edit).text=="")
+}
+
+@(test)
+continuous_panel_and_menu_keep_geometry :: proc(t:^testing.T) {
+	Record :: struct { bounds:core.Rect, radius, stroke:f32, color:theme.Color }
+	c := test_canvas()
+	record: Record
+	c.user=&record
+	c.fill_rounded=proc(c:^Canvas,r:core.Rect,radius:f32,color:theme.Color) {
+		(cast(^Record)c.user)^={r,radius,0,color}
+	}
+	c.continuous_rect=proc(c:^Canvas,r:core.Rect,radius,stroke:f32,color:theme.Color) {
+		(cast(^Record)c.user)^={r,radius,stroke,color}
+	}
+	c.text=proc(_:^Canvas,_:string,_,_,_:f32,_:theme.Color,_:f32,_:core.Typeface) {}
+	tokens:=theme.DARK
+	tokens.corners=.Continuous
+	tokens.radius.md=8
+	node:=View_Node(int){id=1,canvas=&c,colors=&tokens}
+	bounds:=core.Rect{6,6,208,29}
+	node.layout.bounds=bounds
+	node.layout.clip=bounds
+	node.widget={kind=.Menu_Item,variant=.Ghost}
+	for selected in ([2]bool{true,false}) {
+		node.widget.selected=selected
+		paint_node(&node,{hovered=0 if selected else 1})
+		testing.expect_value(t,record,Record{bounds,8,0,tokens.colors.hover})
+	}
+	node.widget.selected=false
+	paint_node(&node,{focused=1,focus_visible=true})
+	testing.expect_value(t,record,Record{bounds,8,2,tokens.colors.focus})
+	testing.expect_value(t,node.layout.clip,bounds)
+	testing.expect_value(t,node.layout.bounds,bounds)
+	paint_panel(&node,{radius=999,fill=tokens.colors.sidebar})
+	testing.expect_value(t,record,Record{bounds,14.5,0,tokens.colors.sidebar})
+	tokens.corners=.Circular
+	c.continuous_rect=nil
+	paint_panel(&node,{radius=12,fill=tokens.colors.sidebar})
+	testing.expect_value(t,record,Record{bounds,12,0,tokens.colors.sidebar})
+}
+
+@(test)
+empty_editor_restores_placeholder_and_focus_after_dialog :: proc(t:^testing.T) {
+	view :: proc(open:bool,c:^Build_Context(int))->Widget(int) {
+		field:=text_field(c,"",proc(_:string)->int{return 0},"Search",key=10)
+		return dialog(c,field,card(c,{button(c,"Done",1,key=11)}),open,0)
+	}
+	c:=test_canvas()
+	hints:int
+	c.user=&hints
+	c.set_clip=proc(_: ^Canvas,_:core.Rect){}
+	c.fill=proc(_: ^Canvas,_:core.Rect,_:theme.Color){}
+	c.fill_rounded=proc(_: ^Canvas,_:core.Rect,_:f32,_:theme.Color){}
+	c.stroke_rect=c.fill_rounded
+	c.text=proc(c:^Canvas,text:string,_,_,_:f32,_:theme.Color,_:f32,_:core.Typeface) {
+		if text=="Search" { (cast(^int)c.user)^+=1 }
+	}
+	s:Session(int)
+	c.clear_clip=proc(_: ^Canvas){}
+	init_session(&s,{}, {},c,{
+		set_text_input=proc(_:^Services,_:bool)->bool{return true},
+		set_text_area=proc(_:^Services,_:core.Rect)->bool{return true},
+	})
+	defer destroy_session(&s)
+	r:=core.Rect{0,0,360,160}
+	draw_session(&s,false,view,theme.LIGHT,r,no_paint)
+	field:=s.frame.controls[0]
+	for pointer in ([2]bool{false,true}) {
+		if pointer {
+			_ = input_session(&s,{kind=.Down,x=field.bounds.x+4,y=field.bounds.y+4})
+			_ = input_session(&s,{kind=.Up,x=field.bounds.x+4,y=field.bounds.y+4})
+		} else { _ = input_session(&s,{kind=.Key,key=.Tab}) }
+		for restored in ([2]bool{false,true}) {
+			if restored { draw_session(&s,true,view,theme.LIGHT,r,no_paint) }
+			hints=0
+			draw_session(&s,false,view,theme.LIGHT,r,proc(n:Surface_Node(int))->bool{return n.item.kind==.Text_Field})
+			testing.expect_value(t,hints,1)
+			testing.expect_value(t,s.navigation.scene.interaction.focused,field.id)
+			testing.expect_value(t,s.navigation.scene.interaction.focus_visible,!pointer)
+		}
+	}
+}

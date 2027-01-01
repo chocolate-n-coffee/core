@@ -258,6 +258,7 @@ register_node :: proc(frame: ^Frame($M), node: ^View_Node(M)) {
 	}
 	if cache := node.cache; cache != nil {
 		if node.layout.reuse_place { frame.layout_reused += 1 }
+		cache.measured, cache.scale, cache.interactive = true, frame.canvas.scale, node.interactive
 		cache.bounds, cache.clip = node.layout.bounds, node.layout.clip
 		cache.preferred, cache.inherited_clip = node.layout.preferred, node.layout.inherited_clip
 		cache.offset, cache.scroll_limit = node.layout.offset, node.layout.scroll_limit
@@ -410,6 +411,23 @@ paint_frame :: proc(frame: ^Frame($M), viewport: core.Rect, tokens: theme.Theme,
 }
 
 @(private)
+divider_appearance :: proc(node:^View_Node($M), input:core.Interaction) -> (background, line:theme.Color, thickness:f32) {
+	p := node.colors.colors
+	style: Divider_Style
+	if node.parent!=nil {
+		if opt,ok:=node.parent.widget.split.?; ok { style=opt.divider }
+	}
+	hover := input.hovered==node.id
+	background = p.hover if hover else p.canvas
+	line = style.normal.? or_else p.border
+	if hover { line = style.hover.? or_else line }
+	if input.focused==node.id { line=p.focus }
+	if input.pressed==node.id { line=style.dragging.? or_else p.focus }
+	thickness = min(node.layout.bounds.w,style.thickness if style.thickness>0 else 2)
+	return
+}
+
+@(private)
 paint_node :: proc(node: ^View_Node($M), interaction: core.Interaction) {
 	w := node.widget
 	r := node.layout.bounds
@@ -420,7 +438,7 @@ paint_node :: proc(node: ^View_Node($M), interaction: core.Interaction) {
 		paint_panel(node,style)
 	} else if w.glass_radius == nil {
 		if color, explicit := w.background.?; explicit { fill(canvas, r, color) }
-		else if w.kind == .Card { canvas->fill_rounded(r, tokens.radius.lg, p.elevated) }
+		else if w.kind == .Card { paint_shape(node,r, tokens.radius.lg, p.elevated) }
 	}
 	if w.paint != nil { w.paint(canvas, r, tokens, w.item_data) }
 	size := font_size(node)
@@ -437,39 +455,41 @@ paint_node :: proc(node: ^View_Node($M), interaction: core.Interaction) {
 		}
 	case .Button, .Tab, .Checkbox, .Switch, .Radio, .Slider, .Text_Field, .Menu_Item:
 		visual := theme.Visual{interaction.hovered == node.id, interaction.pressed == node.id,
-			interaction.focused == node.id, w.selected, w.disabled}
+			interaction.focused == node.id, w.selected, w.disabled, interaction.focused == node.id && interaction.focus_visible}
 		look := theme.appearance(tokens, w.variant, visual)
 		look.ink = w.foreground.? or_else look.ink
 		edge, stroke := look.border, f32(1)
 		if look.focus.a > 0 { edge, stroke = look.focus, 2 }
 		if edge.a > 0 && look.fill.a > 0 {
-			canvas->fill_rounded(r, look.radius, edge)
-			canvas->fill_rounded({r.x + stroke, r.y + stroke, r.w - stroke * 2, r.h - stroke * 2},
+			paint_shape(node,r, look.radius, edge)
+			paint_shape(node,{r.x + stroke, r.y + stroke, r.w - stroke * 2, r.h - stroke * 2},
 				max(0, look.radius - stroke), look.fill)
 		} else {
-			canvas->fill_rounded(r, look.radius, look.fill)
-			if edge.a > 0 { canvas->stroke_rect(r, stroke, edge) }
+			paint_shape(node,r, look.radius, look.fill)
+			if edge.a > 0 { paint_shape(node,r,look.radius,edge,stroke) }
 		}
 		if w.kind == .Tab && w.selected { fill(canvas, {r.x, r.y + r.h - 2, r.w, 2}, p.focus) }
-		paint_control_body(node, look)
+		paint_control_body(node, look, visual.focused && !visual.disabled)
 	case .Badge:
 		canvas->fill_rounded(r, tokens.radius.pill, p.hover)
 		canvas->text(w.label, r.x + 8, r.y + (r.h-canvas->line_height(size,w.face))/2, size, ink, r.w - 16,w.face)
 	case .Separator: fill(canvas, r, p.border)
 	case .Divider:
-		fill(canvas, r, p.hover if interaction.hovered == node.id else p.canvas)
-		fill(canvas, {r.x + (r.w - 2) / 2, r.y, 2, r.h}, p.focus if interaction.focused == node.id else p.border)
+		if w.paint!=nil { return }
+		bg,line,width := divider_appearance(node,interaction)
+		fill(canvas,r,bg)
+		fill(canvas,{r.x+(r.w-width)/2,r.y,width,r.h},line)
 	case .Progress: paint_track(node, false)
 	}
 }
 
 @(private)
-paint_control_body :: proc(node: ^View_Node($M), look: theme.Appearance) {
+paint_control_body :: proc(node: ^View_Node($M), look: theme.Appearance, focused: bool) {
 	w := node.widget
 	if len(w.children) > 0 { return }
 	r, p, canvas := node.layout.bounds, node.colors.colors, node.canvas
 	size := font_size(node)
-	if w.kind == .Text_Field { paint_field(node, look.focus.a > 0); return }
+	if w.kind == .Text_Field { paint_field(node, focused); return }
 	line := canvas->line_height(size, w.face)
 	if has_icons(w.icons) {
 		paint_control_icons(node, look.ink)

@@ -33,12 +33,12 @@ dispatch_surface_event :: proc(loop: ^Surface_Loop, event: ^sdl.Event) -> bool {
 	case .WINDOW_DISPLAY_SCALE_CHANGED, .WINDOW_PIXEL_SIZE_CHANGED:
 		set_surface_minimum(surface)
 		if surface.ime_area != nil { apply_surface_text_area(surface) }
-		if !snapshot_current(surface) { request_redraw(surface) }
+		request_redraw(surface)
 	case .WINDOW_EXPOSED, .WINDOW_RESIZED, .WINDOW_MAXIMIZED, .WINDOW_RESTORED, .WINDOW_SHOWN,
-	     .WINDOW_METAL_VIEW_RESIZED, .RENDER_TARGETS_RESET:
-		if !snapshot_current(surface) { request_redraw(surface) }
+	     .RENDER_TARGETS_RESET:
+		request_redraw(surface)
 	case .RENDER_DEVICE_RESET:
-		if !surface.app.gpu {
+		if surface.renderer != nil {
 			destroy_canvas(&surface.canvas)
 			surface.canvas = {}
 			if !init_canvas(&surface.canvas, surface.renderer, surface.app.secondary_font) {
