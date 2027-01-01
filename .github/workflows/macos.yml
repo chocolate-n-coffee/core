@@ -8,6 +8,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Make the default branch available to Moon
+        run: git show-ref --verify --quiet refs/heads/main || git branch main origin/main
       - name: Check CLI, web and Astro versions
         run: python3 tools/sync_version.py --check
       - name: Check package dependencies
