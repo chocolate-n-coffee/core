@@ -9,6 +9,7 @@
 .cnc-surface>:is(label,span){display:flex;align-items:center;gap:8px;white-space:pre}
 .cnc-surface>label input{margin:0}
 .cnc-surface>:is(div,span,hr){pointer-events:none}
+.cnc-surface>span[data-wrapped]{display:block;pointer-events:auto;user-select:text;overflow-wrap:anywhere}
 .cnc-surface>[data-kind=Badge]{justify-content:center}
 .cnc-surface>[data-kind=Divider]{pointer-events:auto;cursor:col-resize;touch-action:none}
 .cnc-surface>textarea{resize:none}

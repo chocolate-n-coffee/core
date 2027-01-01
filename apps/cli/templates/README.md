@@ -7,8 +7,8 @@ actor.
 Install Odin dev-2026-12, Moon 2.6.6 and Python 3.9+. On macOS install the Xcode command line tools.
 
 ```sh
-moon run app:run
-moon run app:build
+cnc dev
+cnc build
 ```
 
 Open `apps/app/main.odin` to change the window title and views. Edit the
@@ -29,11 +29,16 @@ Nav when the window is narrow. Escape closes the open drawer.
 
 The Windows and Linux adapters require SDL3 and SDL3_ttf.
 
-The macOS preview uses Metal. Install Python 3.9+ and the Xcode command
+The macOS host automatically selects Core Animation or Metal per window. Install Python 3.9+ and the Xcode command
 line tools for the additional CLI commands. With cnc and odin on PATH, run
 `cnc dev` to restart after edits and press F12 to inspect a frame.
 `cnc inspect click=Notes` replays navigation in a fresh actor.
-`cnc bundle` writes a locally signed build/app.app.
+On macOS, `cnc build` (also `cnc bundle`) writes a locally signed
+`build/<name>.app`. Open it in Finder or run `cnc run`. Change the name,
+identifier and version under `[app]` in `cnc.toml`. Replace `assets/icon.png`
+with a square PNG or set the icon path to an ICNS file. Keep the generated
+framework header intact. Use `cnc build --binary` for the raw executable
+and `cnc release` for a ZIP and SHA-256 checksum.
 
 Atkinson Hyperlegible is distributed with its OFL in
 `packages/cnc_ui/assets/OFL.txt`.
@@ -72,3 +77,41 @@ arguments to `["mcp"]` and working directory to this project. Try
 Call `get_router_example` with `{}` for a model and view that use the optional router.
 Preview tools compile and run local code. In a trusted starter project try
 `check_layout` with `{"steps":["click=Notes"]}`. Restart after edits.
+
+## Upgrade an existing app
+
+Use CNC 0.0.34 or newer. Older CLIs need a one-time replacement.
+In the app root, commit local work first and review the proposed changes.
+
+```sh
+cnc self-update
+cnc upgrade --check
+cnc upgrade --dry-run
+cnc upgrade
+```
+
+The CLI and framework have separate versions. `cnc self-update` replaces
+the running CLI on macOS arm64. `cnc upgrade` uses the latest GitHub
+release or a newer bundled framework. Use `cnc upgrade 0.0.34` to select a
+specific version or `cnc upgrade --offline` to use only the installed CLI.
+Add `--app NAME` if the desktop entry point is outside `apps/app`.
+
+Commit the generated `cnc.toml` and `cnc.lock` together. CNC tracks framework
+checksums and installed platform files, skips custom packages and leaves
+app code alone. A conflicting local edit stops the upgrade. Save that edit
+separately and restore the original framework file before retrying.
+CNC builds the selected desktop app after changes and restores the framework
+and version files if the build fails. Test web and other targets separately.
+
+Projects without version files are checked against known 0.0.32 and 0.0.33
+starters. For an unrecognized snapshot, add `--from-cli /path/to/old/cnc`
+to both preview and upgrade. Only supply a trusted original executable.
+CNC runs it in a temporary directory to compare pristine sources.
+For 0.0.34, remove any explicit `render_mode` field from `app.Application`
+in your code before upgrading. The macOS host selects the renderer.
+
+## Framework license
+
+The bundled CNC framework is licensed under the
+[Apache License, Version 2.0](packages/LICENSE). Choose a license separately
+for your own application code.

@@ -125,3 +125,29 @@ sidebar_first_frame_and_reversal :: proc(t: ^testing.T) {
 	draw_sidebar(&s)
 	testing.expect(t,!s.sidebar.animating && s.sidebar.width==240)
 }
+
+@(test)
+custom_sidebar_preserves_slots_and_rail :: proc(t:^testing.T) {
+	view :: proc(rail:bool,c:^Build_Context(int))->Widget(int) {
+		compact: Maybe(Widget(int))
+		if rail { compact=button(c,"Rail",4) }
+		side:=sidebar_container(c,button(c,"Content",2),header=button(c,"Header",1),
+			footer=button(c,"Footer",3),compact=compact,options={width=280,collapsed_width=64})
+		return scaffold(c,text(c,"Body"),navigation=side,presets=false)
+	}
+	s:Session(int)
+	init_session(&s,{}, {},test_canvas(),{})
+	defer destroy_session(&s)
+	s.clock.reduced_motion=true
+	for i in 0..<3 {
+		draw_session(&s,i!=0,view,theme.LIGHT,{0,0,960,480},no_paint)
+		testing.expect_value(t,s.sidebar.width,f32(64 if i==2 else 280))
+		found:=0
+		for n in s.frame.nodes {
+			if id,ok:=n.widget.on_press.?; ok { found=found*10+id }
+		}
+		testing.expect_value(t,found,4 if i==2 else 123)
+		if i==0 { testing.expect(t,s.frame.by_id[SIDE_COLLAPSE]==nil) }
+		if i==1 { testing.expect(t,click(&s,SIDE_COLLAPSE)) }
+	}
+}

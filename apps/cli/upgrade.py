@@ -112,8 +112,19 @@ def framework(target):
         return {name: archive.read(name) for name in archive.namelist() if name != "VERSION"}
 
 
-def metadata(target, hashes, packages=None):
-    config = f'[framework]\nversion = "{target}"\n'
+def framework_header(target):
+    return f'[framework]\nversion = "{target}"\n'
+
+
+def metadata(target, hashes, packages=None, project=None):
+    config = framework_header(target)
+    if project:
+        identifier = "local.cnc." + project.replace("_", "-")
+        config += (f'\n[app]\nname = "{project}"\nidentifier = "{identifier}"\n'
+                   'version = "1.0.0"\nicon = "assets/icon.png"\n')
+    elif CONFIG.exists():
+        # Only the generated framework header belongs to the updater.
+        config += CONFIG.read_text().split("\n", 2)[-1]
     lock = json.dumps(dict(version=target, files=hashes, packages=packages or {}), indent=2, sort_keys=True) + "\n"
     return {CONFIG: config.encode(), LOCK: lock.encode()}
 
@@ -132,8 +143,8 @@ def installed():
     version(current)
     if not isinstance(hashes, dict) or "packages/application/surface.odin" not in hashes:
         raise ValueError("Invalid cnc.lock")
-    if CONFIG.read_text() != metadata(current, hashes)[CONFIG].decode():
-        raise ValueError("Unexpected cnc.toml contents. Restore the generated version file")
+    if not CONFIG.read_text().startswith(framework_header(current)):
+        raise ValueError("Restore the generated [framework] header in cnc.toml")
     return current, hashes, lock.get('packages', {})
 
 
@@ -166,7 +177,7 @@ def apply(changes, app=None):
                 replace(path, data)
                 saved[path] = before
         if app:
-            subprocess.run([CLI, "build", "--app", app], check=True)
+            subprocess.run([CLI, "build", "--binary", "--app", app], check=True)
     except BaseException:
         for path, before in reversed(list(saved.items())):
             replace(path, before)
@@ -327,7 +338,7 @@ def main(command, args):
         return package_changes(command, args)
     if command == "init":
         os.chdir(args[0])
-        apply(metadata(VERSION, {k: digest(v) for k, v in sources(Path("packages")).items()}))
+        apply(metadata(VERSION, {k: digest(v) for k, v in sources(Path("packages")).items()}, project=args[0]))
         return
     if command == "platform":
         current, hashes, packages = installed()
@@ -342,6 +353,30 @@ def main(command, args):
         print("Installed", Path(args[0]).name)
         return
     parser = argparse.ArgumentParser(prog="cnc " + command)
+    if command == "version":
+        parser.add_argument("--json", action="store_true")
+        if not parser.parse_args(args).json:
+            print(VERSION)
+            return
+        hashes = {name: digest(data) for name, data in bundled().items()}
+        source = digest(json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode())
+        info = dict(version=VERSION, build_id=digest(CLI.read_bytes()), source_sha256=source,
+                    capabilities=["focus_visible", "selection_color", "tiled_list", "on_key",
+                                  "suggestion_parts", "divider_style", "integration_id",
+                                  "dom_line_height", "sidebar_container"])
+        if LOCK.is_file():
+            _, expected, _ = installed()
+            info["project_mismatches"] = sorted(
+                name for name, value in expected.items()
+                if hashes.get(name) != value or not managed(name).is_file()
+                or digest(Path(name).read_bytes()) != value)
+        elif Path("apps/cli/main.odin").is_file():
+            info["checkout_mismatches"] = sorted(
+                name for name, value in hashes.items()
+                if not (path := Path("LICENSE" if name == "packages/LICENSE" else name)).is_file()
+                or digest(path.read_bytes()) != value)
+        print(json.dumps(info, sort_keys=True))
+        return
     if command == "framework-archive":
         parser.add_argument("output")
         with zipfile.ZipFile(parser.parse_args(args).output, "x", zipfile.ZIP_DEFLATED) as archive:

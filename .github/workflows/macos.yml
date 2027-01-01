@@ -8,6 +8,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Check CLI, web and Astro versions
+        run: python3 tools/sync_version.py --check
       - name: Check package dependencies
         run: python3 tools/verify_boundaries.py
       - name: Install desktop toolchain
@@ -23,6 +25,7 @@ jobs:
         run: |
           odin build apps/cli -out:build/cnc
           build/cnc doctor
+          python3 tools/verify_upgrade.py
           clang -O2 -fobjc-arc -framework Foundation -framework CoreGraphics benchmarks/hello/measure.m -o build/measure
           build/measure --check-clock
           build/cnc test
@@ -54,3 +57,36 @@ jobs:
           node tools/verify_workspace.cjs
       - name: Verify local bundle
         run: build/cnc release
+
+      - name: Package tagged CNC release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(build/cnc --version)"
+          mkdir dist
+          cp build/cnc dist/cnc-macos-arm64
+          build/cnc framework-archive dist/framework.zip
+          cd dist
+          shasum -a 256 cnc-macos-arm64 framework.zip > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: cnc-release
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: desktop
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cnc-release
+      - name: Publish release and generated notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes cnc-macos-arm64 framework.zip SHA256SUMS

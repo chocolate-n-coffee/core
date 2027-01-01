@@ -52,6 +52,7 @@ Table_Column :: application.Table_Column
 Table_Row :: application.Table_Row
 table :: application.table
 indexed_list :: application.indexed_list
+tiled_list :: application.tiled_list
 virtual_list :: application.virtual_list
 Tree_Item :: application.Tree_Item
 tree :: application.tree
@@ -116,6 +117,7 @@ titlebar :: application.titlebar
 status_bar :: application.status_bar
 navigation_menu :: application.navigation_menu
 sidebar :: application.sidebar
+sidebar_container :: application.sidebar_container
 Sidebar_Options :: application.Sidebar_Options
 Sidebar_Detail :: application.Sidebar_Detail
 Menu_Group :: application.Menu_Group
@@ -160,9 +162,12 @@ Focus_Result :: application.Focus_Result
 request_focus :: application.request_focus
 Row_Interaction :: application.Row_Interaction
 Split_Options :: application.Split_Options
+Divider_Style :: application.Divider_Style
 Split_Mode :: application.Split_Mode
 split_sizes :: application.split_sizes
 Selection :: application.Selection
 select_choice :: application.select_choice
 suggestions :: application.suggestions
+Suggestion_Parts :: application.Suggestion_Parts
+suggestion_parts :: application.suggestion_parts
 panel :: application.panel

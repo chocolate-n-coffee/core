@@ -15,6 +15,7 @@ Sidebar_Spec :: struct($M: typeid) {
 	options: Sidebar_Options,
 	list: Widget(M),
 	icons: []string,
+	compact: Maybe(Widget(M)),
 }
 
 @(private)
@@ -33,6 +34,21 @@ SIDE_TOGGLE :: core.ID(0xffff_ffff_ffff_ff20)
 SIDE_COLLAPSE :: core.ID(0xffff_ffff_ffff_ff21)
 @(private)
 SIDE_RESIZE :: core.ID(0xffff_ffff_ffff_ff22)
+
+// The caller owns scrolling inside content and the optional compact rail.
+sidebar_container :: proc(ctx:^Build_Context($M), content:Widget(M), header:Maybe(Widget(M))=nil,
+	footer:Maybe(Widget(M))=nil, compact:Maybe(Widget(M))=nil, options:Sidebar_Options={}) -> Widget(M) {
+	children := make([dynamic]Widget(M),0,3,ctx.allocator)
+	if head,ok:=header.?; ok { append(&children,head) }
+	append(&children,expanded(content))
+	if foot,ok:=footer.?; ok { append(&children,foot) }
+	result := surface(column(ctx,children[:],ctx.theme.space.sm,align=.Stretch),ctx.theme.colors.sidebar)
+	spec := new(Sidebar_Spec(M),ctx.allocator)
+	spec.options,spec.compact = options,compact
+	if compact==nil { spec.options.collapsible=false }
+	result.sidebar=spec
+	return result
+}
 
 sidebar :: proc(ctx: ^Build_Context($M), title: string, entries: []Choice(M), key: core.ID = 0,
 	options: Sidebar_Options = {}, header: Maybe(Widget(M)) = nil, details: []Sidebar_Detail = nil) -> Widget(M) {
@@ -75,6 +91,7 @@ sidebar :: proc(ctx: ^Build_Context($M), title: string, entries: []Choice(M), ke
 @(private)
 sidebar_rail :: proc(ctx: ^Build_Context($M), spec: ^Sidebar_Spec(M)) -> Widget(M) {
 	t := ctx.theme
+	if rail,ok:=spec.compact.?; ok { return rail }
 	items := spec.list.children[0].children
 	icons := make([dynamic]Widget(M),0,len(items),ctx.allocator)
 	for item in items {

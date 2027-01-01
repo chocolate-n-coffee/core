@@ -60,7 +60,7 @@ run :: proc(app: App) -> bool {
 	if app.theme != nil { workspace.theme = app.theme^ }
 	return run_surface({
 		title = app.title, secondary_font = app.secondary_font,
-		gpu = true, user = &workspace,
+		user = &workspace,
 		frame = proc(user: rawptr, canvas: ^Canvas, viewport: Rect) {
 			state := cast(^Workspace)user
 			state.canvas = canvas

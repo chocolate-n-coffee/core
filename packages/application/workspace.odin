@@ -1,5 +1,6 @@
 package application
 
+import theme "cnc:cnc_theme"
 import nav "cnc:domain/navigation"
 import core "cnc:cnc_core"
 import state "cnc:cnc_state"
@@ -132,8 +133,8 @@ sync_workspace :: proc(s:^Session($M), root:Widget(M)) {
 	// Navigation owns the outer modal. Keep one return target for each deeper layer.
 	depth := f.modal_depth
 	old := len(s.modal_history)
-	for len(s.modal_history)<depth { append(&s.modal_history,input.focused) }
-	candidate: core.ID
+	for len(s.modal_history)<depth { append(&s.modal_history,input^) }
+	candidate: core.Interaction
 	if old>depth {
 		candidate = s.modal_history[depth]
 		resize(&s.modal_history,depth)
@@ -141,7 +142,7 @@ sync_workspace :: proc(s:^Session($M), root:Widget(M)) {
 	previous := input.focused
 	nav.sync_focus(&s.navigation, f.controls[:], f.modal, f.scaffold, &f.shell)
 	if old>depth {
-		if c,ok := core.lookup(f.controls[:],candidate); ok && core.focusable(c) { input.focused = candidate }
+		if c,ok := core.lookup(f.controls[:],candidate.focused); ok && core.focusable(c) { input.focused, input.focus_visible = candidate.focused, candidate.focus_visible }
 		else { input.focused = core.next_focus(f.controls[:],0,false) }
 	}
 	// Scrolling an editor out of view must not blur it. Explicitly hidden
@@ -206,7 +207,15 @@ sync_workspace :: proc(s:^Session($M), root:Widget(M)) {
 }
 
 Split_Mode :: enum { Normal, Collapse_Left, Collapse_Right, Maximize_Left, Maximize_Right }
+Divider_Style :: struct {
+	hit_width, thickness: f32,
+	normal, hover, dragging: Maybe(theme.Color),
+	paint: Paint,
+	data: rawptr,
+}
+
 Split_Options :: struct {
+	divider: Divider_Style,
 	min_left, max_left, min_right, max_right: f32,
 	mode: Split_Mode,
 }
@@ -218,7 +227,7 @@ split_sizes :: proc(width, ratio: f32, limits: Split_Options) -> (left, divider,
 	case .Collapse_Right,.Maximize_Left: return width,0,0
 	case .Normal:
 	}
-	divider = min(width,9)
+	divider = min(width,limits.divider.hit_width if limits.divider.hit_width>0 else 9)
 	room := width-divider
 	a,b := max(0,limits.min_left),max(0,limits.min_right)
 	if a+b>room {
@@ -288,8 +297,18 @@ select_choice :: proc(sel:^Selection, choices:[]Choice($M), direction:int = 0) -
 	return -1
 }
 
+Suggestion_Parts :: struct($M:typeid) {
+	field, results: Widget(M),
+}
+
 suggestions :: proc(ctx:^Build_Context($M), field:Widget(M), choices:[]Choice(M), selection:^Selection,
 	dismiss:M, max_height:f32=160) -> Widget(M) {
+	parts := suggestion_parts(ctx,field,choices,selection,dismiss,max_height)
+	return column(ctx,{parts.field,parts.results},4,align=.Stretch)
+}
+
+suggestion_parts :: proc(ctx:^Build_Context($M), field:Widget(M), choices:[]Choice(M), selection:^Selection,
+	dismiss:M, max_height:f32=160) -> Suggestion_Parts(M) {
 	list := new(Suggestion_List(M),ctx.allocator)
 	items := make([]Choice(M),len(choices),ctx.allocator)
 	copy(items,choices)
@@ -302,7 +321,7 @@ suggestions :: proc(ctx:^Build_Context($M), field:Widget(M), choices:[]Choice(M)
 	results.box.height=core.fit(0,max_height)
 	results.suggestions=list
 	for &child in results.children { child.suggestions=list }
-	return column(ctx,{input,results},4,align=.Stretch)
+	return {input,results}
 }
 
 @(private)

@@ -6,6 +6,7 @@ import core "cnc:cnc_core"
 foreign {
 	cnc_test_key :: proc(window: ^NS.Window,key: u16) ---
 	cnc_test_text :: proc(window: ^NS.Window) -> bool ---
+	cnc_test_visible :: proc(window: ^NS.Window, visible: bool) ---
 	cnc_test_resize :: proc(window: ^NS.Window,w,h: i32) ---
 }
 test_key :: proc(host: ^Surface, key: core.Key) {

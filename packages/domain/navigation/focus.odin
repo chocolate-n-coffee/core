@@ -9,6 +9,7 @@ Navigation :: struct {
 	scene: Scene_State,
 	modal_open: bool,
 	return_focus: widgets.ID,
+	return_visible: bool,
 }
 
 Control_Activated :: struct { id: widgets.ID }
@@ -18,10 +19,12 @@ Control_Activated :: struct { id: widgets.ID }
 sync_focus :: proc(nav: ^Navigation, controls: []widgets.Control, modal, scaffold: bool, shell: ^geometry.Scaffold_Layout) {
 	scene := &nav.scene
 	if modal && !nav.modal_open {
+		nav.return_visible = scene.interaction.focus_visible
 		nav.return_focus = scene.interaction.focused
 		scene.interaction = {}
 	} else if !modal && nav.modal_open {
-		scene.interaction = {focused = nav.return_focus}
+		scene.interaction = {focused = nav.return_focus, focus_visible = nav.return_visible}
+		nav.return_visible = false
 		nav.return_focus = 0
 	}
 	nav.modal_open = modal
@@ -32,7 +35,7 @@ sync_focus :: proc(nav: ^Navigation, controls: []widgets.Control, modal, scaffol
 	item, found := widgets.lookup(controls, scene.interaction.focused)
 	if found && widgets.focusable(item) { return }
 	if modal {
-		scene.interaction = {focused = widgets.next_focus(controls, 0, false)}
+		scene.interaction = {focused = widgets.next_focus(controls, 0, false), focus_visible = nav.return_visible}
 	} else {
 		scene.interaction.focused = 0
 	}

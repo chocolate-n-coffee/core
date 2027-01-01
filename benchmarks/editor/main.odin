@@ -7,7 +7,6 @@ import app "cnc:cnc_app"
 import core "cnc:cnc_core"
 import state "cnc:cnc_state"
 import ui "cnc:cnc_ui"
-import sdl "vendor:sdl3"
 
 N :: 240
 Model :: struct { value: [512]byte, length: int }
@@ -45,9 +44,8 @@ main :: proc() {
 		ready=proc(_:rawptr,host:^ui.Surface,_:^state.Actor(Model,Event,int)){
 			probe.host=host
 			_ = ui.schedule_surface_timer(host,100*time.Millisecond,proc(h:^ui.Surface,_:rawptr){
-				e:sdl.Event
-				e.key={commonEvent={type=.KEY_DOWN},windowID=sdl.WindowID(h.id),key=sdl.K_TAB}
-				_ = sdl.PushEvent(&e)
+				_ = h.app.input(h.app.user,{kind=.Key,key=.Tab})
+				ui.request_redraw(h)
 			})
 			_ = ui.schedule_surface_timer(host,20*time.Second,proc(h:^ui.Surface,_:rawptr){ui.close_surface(h)})
 		},
@@ -59,17 +57,19 @@ main :: proc() {
 			if probe.sent>0 {
 				i:=probe.sent-1
 				probe.frame[i]=u64(p.layout_ns+p.paint_ns)
-				probe.latency[i]=sdl.GetTicksNS()-probe.start
+				probe.latency[i]=ui.ticks_ns()-probe.start
 				probe.layout+=p.layout_reused
 				probe.paint+=p.paint_reused
 				probe.rows+=p.rows_reused
 			}
 			if probe.sent==N { ui.close_surface(probe.host); return }
-			e:sdl.Event
-			e.text={commonEvent={type=.TEXT_INPUT},windowID=sdl.WindowID(probe.host.id),text="a"}
+			// Enqueue on the next UI pass, outside the current frame callback.
 			probe.sent+=1
-			probe.start=sdl.GetTicksNS()
-			_ = sdl.PushEvent(&e)
+			probe.start=ui.ticks_ns()
+			_ = ui.schedule_surface_timer(probe.host,0,proc(h:^ui.Surface,_:rawptr){
+				_ = h.app.native(h.app.user,h,{kind=.Text_Input,window=h.id,text="a",timestamp_ns=ui.ticks_ns()})
+				ui.request_redraw(h)
+			})
 		},
 	})
 	if !ok || probe.received!=N { fmt.eprintln("Incomplete",probe.received); os.exit(1) }

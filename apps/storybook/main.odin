@@ -44,7 +44,7 @@ main :: proc() {
 	_ = state.send(root, Catalog_Event{.Button})
 	if !ui.run_surface({
 		title = "CNC Storybook", width = 1430, height = 850, minimum = {600, 460},
-		gpu = true, user = &book, frame = render, input = handle_input,
+		user = &book, frame = render, input = handle_input,
 	}) { os.exit(1) }
 }
 

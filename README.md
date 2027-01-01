@@ -1,11 +1,11 @@
-# CNC 0.0.38 · macOS preview
+# CNC 0.0.40 · macOS preview
 
 CNC is an Odin toolkit for desktop apps. Compose widgets in one
 `cnc_app` view and send typed messages to an actor. Layout, focus,
 text editing behavior, themes, and actor transitions can be tested
 without opening an OS window.
 
-[Desktop APIs and live tooling](docs/DESKTOP.md) · [Native benchmarks](benchmarks/hello/V017.md)
+[Desktop APIs and live tooling](docs/DESKTOP.md) · [Native benchmarks](benchmarks/hello/ADAPTIVE.md)
 
 ## Workspace stories
 
@@ -169,12 +169,50 @@ moon run cli:build
 export PATH="$PWD/build:$PATH"
 cnc create my-app
 cd my-app
-moon run app:run
+cnc dev
 ```
 
 Running `cnc create` from a terminal prompts for the project name. It creates a
 new folder and refuses to overwrite existing paths. The generated project
 contains the framework source, fonts, shaders, and Moon configuration.
+
+On macOS, run `cnc build` and double-click `build/my-app.app` in Finder.
+You can also use `cnc run` to open it without rebuilding. Edit the `[app]`
+section in `cnc.toml` and replace `assets/icon.png` to customize the app.
+Use `cnc build --binary` for a standalone executable or `cnc release` for
+a signed app in a ZIP. See the [macOS guide](apps/web/src/content/docs/guides/macos.mdx).
+
+## Upgrade an existing app
+
+Use CNC 0.0.34 or newer. Older CLIs need a one-time replacement.
+In the app root, commit local work first and review the proposed changes.
+
+```sh
+cnc self-update
+cnc upgrade --check
+cnc upgrade --dry-run
+cnc upgrade
+```
+
+The CLI and framework have separate versions. `cnc self-update` replaces
+the running CLI on macOS arm64. `cnc upgrade` uses the latest GitHub
+release or a newer bundled framework. Use `cnc upgrade 0.0.34` to select a
+specific version or `cnc upgrade --offline` to use only the installed CLI.
+Add `--app NAME` if the desktop entry point is outside `apps/app`.
+
+Commit the generated `cnc.toml` and `cnc.lock` together. CNC tracks framework
+checksums and installed platform files, skips custom packages and leaves
+app code alone. A conflicting local edit stops the upgrade. Save that edit
+separately and restore the original framework file before retrying.
+CNC builds the selected desktop app after changes and restores the framework
+and version files if the build fails. Test web and other targets separately.
+
+Projects without version files are checked against known 0.0.32 and 0.0.33
+starters. For an unrecognized snapshot, add `--from-cli /path/to/old/cnc`
+to both preview and upgrade. Only supply a trusted original executable.
+CNC runs it in a temporary directory to compare pristine sources.
+For 0.0.34, remove any explicit `render_mode` field from `app.Application`
+in your code before upgrading. The macOS host selects the renderer.
 
 ## Framework
 
@@ -216,11 +254,11 @@ The text engine uses the glyphs available in the supplied fonts.
 
 ### Rendering
 
-On macOS, small windows without an animation callback start with a raster image
-presented by Core Animation. A burst of draws or an increase in size moves
-the window to Metal. Set `render_mode = .GPU` on `app.Application` for
-continuous interaction from the first frame. See [renderer selection](docs/DESKTOP.md#renderer-selection)
-for thresholds and tradeoffs.
+CNC chooses a renderer per window. Small, nonanimated windows start with
+a snapshot presented by Core Animation. Large or animated windows start on
+Metal. The host also promotes busy windows using their visible drawing
+commands, raster time and redraw rate. See [renderer selection](docs/DESKTOP.md#renderer-selection)
+for the policy and migration notes.
 
 ### Retaining part of a view
 
@@ -262,9 +300,8 @@ The preview rerasterizes each frame, including reused drawing commands.
 
 The CLI and Moon tasks select AppKit on macOS. The build driver creates a
 temporary Odin collection containing shared contracts and the selected
-adapter. Existing projects that compile directly with
-`-collection:cnc=packages` still select SDL. Use the driver below to build
-the native host. Code that accesses SDL handles directly needs the SDL adapter.
+adapter. Use the driver below for direct macOS builds. Linux and Windows
+use SDL3 and SDL3_ttf.
 
 ```sh
 python3 packages/platform/macos/build.py build apps/workbench -out:build/workbench
@@ -274,8 +311,18 @@ build/cnc test --native
 python3 tools/verify.py
 ```
 
-The native suite opens test windows. For comparisons install SDL3 and
-SDL3_ttf and run `CNC_BACKEND=sdl build/cnc test --native`.
+The native suite opens test windows. macOS builds require no SDL installation.
 
 The [browser playground](apps/web/README.md) uses the same example views
 and actor transitions as Workbench. See [backend measurements](docs/BACKENDS.md).
+
+## License
+
+CNC is licensed under the [Apache License, Version 2.0](LICENSE).
+Third-party materials retain their own licenses, including the
+[Atkinson Hyperlegible font](packages/cnc_ui/assets/OFL.txt) and the
+[Inkwell web starter](examples/inkwell/web/LICENSE).
+
+### Check a local CNC build
+
+Run `cnc version --json` to inspect the CLI binary SHA-256 (`build_id`), the deterministic digest of bundled framework file hashes (`source_sha256`, including Web), and the CLI's framework capabilities. In a CNC checkout, `checkout_mismatches` lists embedded files missing or different on disk. In a generated project, `project_mismatches` compares locked framework files with the CLI and local files. Optional packages are managed separately. Use `cnc --version` for the plain version number.

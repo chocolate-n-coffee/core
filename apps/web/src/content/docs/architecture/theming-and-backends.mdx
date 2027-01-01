@@ -38,14 +38,12 @@ tokens.components.dialog = 480
 
 ## Desktop host
 
-The supported desktop preview is macOS. In `.Automatic` mode a small window
-without an animation callback can start with a software snapshot presented
-by Core Animation. Rapid redraws or a larger window promote it to Metal.
-Set `render_mode = .GPU` to start on the GPU immediately.
+The macOS host chooses the renderer per window. Small, nonanimated
+windows start with a Core Animation snapshot. Size, redraw rate, visible
+paint commands and raster time can trigger a one-way switch to Metal.
+Both paths use Core Text. Apps supply the same view for either path.
 
-The macOS adapter uses Core Text for both render paths. The SDL3
-adapter remains available for comparison and for Windows and Linux. Windows and Linux runtime validation is pending.
-Layout, actor and theme tests can run without linking SDL.
+Linux and Windows use SDL3. Runtime validation on those hosts is pending.
 
 ## Browser rendering
 

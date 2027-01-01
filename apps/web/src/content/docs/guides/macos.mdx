@@ -63,7 +63,11 @@ Paint excludes GPU submission and display latency.
 ## Agent integration
 
 Start `cnc mcp` from the project root with stdin and stdout connected to
-an MCP client. The server offers one tool named `preview`. Example arguments
+an MCP client. Use `list_components`, `get_component_api`, `get_example` and
+`search_docs` to explore the bundled gallery and guides. Use `check_layout`
+and `check_accessibility` for basic checks of enabled controls.
+`compare_screenshot` compares two replay sequences by PNG bytes and replaces
+`build/preview.png`. Example arguments for `preview`
 
 ```json
 {"steps":["click=Commands","click=Search commands","type=Reset"]}
@@ -78,9 +82,34 @@ Restart the server to rebuild after editing source.
 
 ```sh
 cnc build
-cnc bundle
-cnc bundle --app margin
+cnc run
+cnc build --binary
+cnc release
 ```
+
+On macOS, `cnc build` and `cnc bundle` produce `build/<name>.app`.
+Double-click it in Finder, drag it to Applications, or use `cnc run`
+to launch it without recompiling. `cnc dev` watches for changes and runs
+a separate bundle under `build/dev` with a `.dev` identifier suffix.
+Use `--binary` with build for the raw executable. Release creates a ZIP
+and SHA-256 checksum.
+
+New projects include these settings below the framework header in
+`cnc.toml`. Existing projects can append the same section.
+
+```toml
+[app]
+name = "Coffee Notes"
+identifier = "com.example.coffeenotes"
+version = "1.0.0"
+icon = "assets/icon.png"
+```
+
+Use double-quoted strings and a square PNG or ICNS file relative to the
+config file. Replace the starter icon with your own artwork. If you omit
+the icon field, CNC looks for `assets/icon.png` and falls back to its
+embedded logo. For named targets like `cnc build --app margin`, use
+`apps/margin/cnc.toml` for that target's settings.
 
 The default AppKit build links Apple frameworks directly. The CLI checks
 dependencies and verifies code signatures. It uses ad hoc signing by default. Set

@@ -32,6 +32,21 @@ with tempfile.TemporaryDirectory() as directory:
         assert release.read("VERSION").decode() == version
         assert "packages/platform/web/platform.json" in release.namelist()
         assert not any(name.startswith("apps/") for name in release.namelist())
+        # Check runtime sources independently of the CLI's explicit #load table.
+        for path in Path("packages").rglob("*"):
+            if not path.is_file() or path.name.startswith(".") or "__pycache__" in path.parts:
+                continue
+            if path.parts[1] in {"cnc_style", "astro", "blocks", "charts", "cnc_router"}:
+                continue
+            if path.name.endswith("_test.odin") or path.name in {"probes.odin", "probes.m", "sidebar_trace.m"}:
+                continue
+            assert release.read(path.as_posix()) == path.read_bytes(), path
+        hashes = {name: sha256(release.read(name)).hexdigest()
+                  for name in release.namelist() if name != "VERSION"}
+    info = json.loads(run("version", "--json"))
+    assert info["version"] == version and info["build_id"] == sha256(CLI.read_bytes()).hexdigest()
+    assert info["source_sha256"] == sha256(json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    assert "on_key" in info["capabilities"]
     run("create", "Example")
     root /= "Example"
     assert "Already up to date" in run("upgrade", "--offline")
@@ -62,13 +77,20 @@ with tempfile.TemporaryDirectory() as directory:
     metadata = json.loads(lock.read_text())
     assert "packages/platform/web/platform.json" in metadata["files"]
     assert "packages/charts/meter.odin" not in metadata["files"]
+    assert json.loads(run("version", "--json"))["project_mismatches"] == []
+    source = root / "packages/application/frame.odin"
+    previous = source.read_bytes()
+    source.write_bytes(previous + b"// local edit")
+    assert json.loads(run("version", "--json"))["project_mismatches"] == ["packages/application/frame.odin"]
+    source.write_bytes(previous)
     original = snapshot()
     old = "packages/cnc_ui/obsolete_fixture.odin"
     (root / old).write_bytes(b"old framework")
     metadata["files"][old] = sha256(b"old framework").hexdigest()
     metadata["version"] = "0.0.33"
-    config.write_text('[framework]\nversion = "0.0.33"\n')
+    config.write_text(config.read_text().replace(version, "0.0.33", 1))
     lock.write_text(json.dumps(metadata))
+    assert old in json.loads(run("version", "--json"))["project_mismatches"]
     before = snapshot()
     assert "0.0.33 -> " + version in run("upgrade", "--offline", "--check")
     assert "remove " + old in run("upgrade", version, "--dry-run")

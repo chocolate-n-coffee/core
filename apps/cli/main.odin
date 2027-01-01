@@ -11,9 +11,9 @@ Template_File :: struct {
 }
 
 directories := [?]string{
-	".moon", "apps", "apps/app", "apps/app/workspace", "build", "packages",
+	".moon", "assets", "apps", "apps/app", "apps/app/workspace", "build", "packages",
 	"packages/domain", "packages/domain/layout", "packages/domain/interaction",
-	"packages/domain/sum_tree", "packages/domain/navigation", "packages/domain/text_editing", "packages/application",
+	"packages/domain/rendering", "packages/domain/sum_tree", "packages/domain/navigation", "packages/domain/text_editing", "packages/application",
 	"packages/components",
 	"packages/cnc_app", "packages/cnc_core", "packages/cnc_state", "packages/cnc_theme",
 	"packages/cnc_ui", "packages/cnc_ui/assets", "packages/platform", "packages/platform/macos",
@@ -57,8 +57,6 @@ files := [?]Template_File{
 	{"packages/application/panels.odin", #load("../../packages/application/panels.odin")},
 	{"packages/application/primitives.odin", #load("../../packages/application/primitives.odin")},
 	{"packages/cnc_app/http.odin", #load("../../packages/cnc_app/http.odin")},
-	{"packages/cnc_ui/light.odin", #load("../../packages/cnc_ui/light.odin")},
-	{"packages/cnc_ui/light_darwin.odin", #load("../../packages/cnc_ui/light_darwin.odin")},
 	{"packages/cnc_app/live.odin", #load("../../packages/cnc_app/live.odin")},
 	{"packages/cnc_app/scheduler.odin", #load("../../packages/cnc_app/scheduler.odin")},
 	{"packages/cnc_app/services_darwin.odin", #load("../../packages/cnc_app/services_darwin.odin")},
@@ -72,6 +70,7 @@ files := [?]Template_File{
 	{".prototools", #load("../../.prototools")},
 	{".moon/workspace.yml", #load("templates/workspace.yml")},
 	{"build/.gitignore", #load("../../build/.gitignore")},
+	{"assets/icon.png", #load("templates/icon.png")},
 	{"apps/app/moon.yml", #load("../demo/moon.yml")},
 	{"apps/app/main.odin", #load("templates/main.odin")},
 	{"apps/app/workspace/navigation.odin", #load("templates/workspace/navigation.odin")},
@@ -81,13 +80,13 @@ files := [?]Template_File{
 	{"packages/application/data.odin", #load("../../packages/application/data.odin")},
 	{"packages/application/frame.odin", #load("../../packages/application/frame.odin")},
 	{"packages/application/overlay.odin", #load("../../packages/application/overlay.odin")},
-	{"packages/application/presentation.odin", #load("../../packages/application/presentation.odin")},
+	{"packages/domain/rendering/schedule.odin", #load("../../packages/domain/rendering/schedule.odin")},
+	{"packages/domain/rendering/policy.odin", #load("../../packages/domain/rendering/policy.odin")},
 	{"packages/application/ports.odin", #load("../../packages/application/ports.odin")},
 	{"packages/application/retained.odin", #load("../../packages/application/retained.odin")},
 	{"packages/application/session.odin", #load("../../packages/application/session.odin")},
 	{"packages/components/widgets.odin", #load("../../packages/components/widgets.odin")},
 	{"packages/application/sidebar.odin", #load("../../packages/application/sidebar.odin")},
-	{"packages/domain/layout/sidebar.odin", #load("../../packages/domain/layout/sidebar.odin")},
 	{"packages/application/text_field.odin", #load("../../packages/application/text_field.odin")},
 	{"packages/application/widget.odin", #load("../../packages/application/widget.odin")},
 	{"packages/cnc_app/app.odin", #load("../../packages/cnc_app/app.odin")},
@@ -98,6 +97,7 @@ files := [?]Template_File{
 	{"packages/domain/interaction/widget.odin", #load("../../packages/domain/interaction/widget.odin")},
 	{"packages/domain/layout/layout.odin", #load("../../packages/domain/layout/layout.odin")},
 	{"packages/domain/layout/scaffold.odin", #load("../../packages/domain/layout/scaffold.odin")},
+	{"packages/domain/layout/sidebar.odin", #load("../../packages/domain/layout/sidebar.odin")},
 	{"packages/domain/navigation/focus.odin", #load("../../packages/domain/navigation/focus.odin")},
 	{"packages/domain/navigation/scene.odin", #load("../../packages/domain/navigation/scene.odin")},
 	{"packages/domain/text_editing/text_edit.odin", #load("../../packages/domain/text_editing/text_edit.odin")},
@@ -126,7 +126,6 @@ files := [?]Template_File{
 	{"packages/cnc_ui/offscreen.odin", #load("../../packages/cnc_ui/offscreen.odin")},
 	{"packages/cnc_ui/platform_sdl.odin", #load("../../packages/cnc_ui/platform_sdl.odin")},
 	{"packages/cnc_ui/ports.odin", #load("../../packages/cnc_ui/ports.odin")},
-	{"packages/cnc_ui/window_darwin.odin", #load("../../packages/cnc_ui/window_darwin.odin")},
 	{"packages/cnc_ui/canvas.odin", #load("../../packages/cnc_ui/canvas.odin")},
 	{"packages/cnc_ui/canvas_text.odin", #load("../../packages/cnc_ui/canvas_text.odin")},
 	{"packages/cnc_ui/effects_queue.odin", #load("../../packages/cnc_ui/effects_queue.odin")},
@@ -143,14 +142,14 @@ files := [?]Template_File{
 	{"packages/cnc_ui/assets/OFL.txt", #load("../../packages/cnc_ui/assets/OFL.txt")},
 	{"packages/cnc_ui/assets/canvas.frag", #load("../../packages/cnc_ui/assets/canvas.frag")},
 	{"packages/cnc_ui/assets/canvas.frag.spv", #load("../../packages/cnc_ui/assets/canvas.frag.spv")},
-	{"packages/cnc_ui/assets/canvas.metal", #load("../../packages/cnc_ui/assets/canvas.metal")},
 	{"packages/cnc_ui/assets/canvas.vert", #load("../../packages/cnc_ui/assets/canvas.vert")},
 	{"packages/cnc_ui/assets/canvas.vert.spv", #load("../../packages/cnc_ui/assets/canvas.vert.spv")},
+	{"packages/LICENSE", #load("../../LICENSE")},
 	{"README.md", #load("templates/README.md")},
 }
 
-VERSION :: "0.0.38"
-USAGE :: "Usage: cnc upgrade [VERSION] [--check|--dry-run] [--offline] [--app NAME] [--from-cli PATH] | self-update [VERSION] | create [project-name] | add|update|remove router|charts|blocks | packages | install | add --path DIRECTORY | platform add web|macos|linux|windows | doctor | build [--target web|macos|linux|windows] | dev [--native] [--target web|macos|linux|windows] | live | profile | click | type | record | replay | test | inspect | screenshot | bench | mcp | release | bundle [--app NAME]"
+VERSION :: "0.0.40"
+USAGE :: "Usage: cnc version [--json] | upgrade [VERSION] [--check|--dry-run] [--offline] [--app NAME] [--from-cli PATH] | self-update [VERSION] | create [project-name] | add|update|remove router|charts|blocks | packages | install | add --path DIRECTORY | platform add web|macos|linux|windows | doctor | run [--app NAME] | build [--binary] [--target web|macos|linux|windows] | dev [--native] [--target web|macos|linux|windows] | live | profile | click | type | record | replay | test | inspect | screenshot | bench | mcp | release | bundle [--app NAME]"
 
 upgrade_command :: proc(args: []string) -> int {
 	exe, err := os.get_executable_path(context.temp_allocator)
@@ -177,8 +176,11 @@ run :: proc(args: []string) -> int {
 	}
 	if args[0] == "--version" { fmt.println(VERSION); return 0 }
 	switch args[0] {
-	case "upgrade", "self-update", "framework-archive":
+	case "version", "upgrade", "self-update", "framework-archive":
 		return upgrade_command(args)
+	case "_icon":
+		_, err := io.write_full(os.to_writer(os.stdout), #load("templates/icon.png"))
+		return 1 if err != nil else 0
 	case "_starter":
 		if len(args) != 2 || !valid_name(args[1]) || !create(args[1]) { return 1 }
 		return 0
@@ -220,7 +222,9 @@ run :: proc(args: []string) -> int {
 	}
 	if args[0] != "create" {
 		command := make([dynamic]string, 0, len(args)+4, context.temp_allocator)
-		append(&command, "python3", "-c", #load("desktop.py", string), VERSION)
+		exe, err := os.get_executable_path(context.temp_allocator)
+		if err != nil { fmt.eprintln(os.error_string(err)); return 1 }
+		append(&command, "python3", "-c", #load("desktop.py", string), VERSION, exe)
 		append(&command, ..args)
 		if args[0] == "mcp" {
 			append(&command, #load("../storybook/workspace/main.odin", string))
@@ -259,7 +263,7 @@ run :: proc(args: []string) -> int {
 	}
 	if !create(name) { return 1 }
 	if code := upgrade_command([]string{"init",name}); code != 0 { return code }
-	fmt.printf("Created %s\n\n  cd %s\n  moon run app:run\n", name, name)
+	fmt.printf("Created %s\n\n  cd %s\n  cnc dev\n", name, name)
 	when ODIN_OS != .Darwin { check_sdl3_setup() }
 	return 0
 }

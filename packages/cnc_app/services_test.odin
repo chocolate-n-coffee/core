@@ -37,3 +37,17 @@ core_text_resolves_system_font :: proc(t: ^testing.T) {
 	defer delete(bytes)
 	testing.expect(t,ok && len(bytes)>0)
 }
+
+@(test)
+sidebar_refresh_deadline :: proc(t: ^testing.T) {
+	// Allow enough time to acquire a drawable instead of scheduling two
+	// nearly consecutive frames at the half-period boundary.
+	for period in ([2]u64{16_666_666,8_333_332}) {
+		half := period/2
+		for phase in ([7]u64{0,period/4,half-1,half,half+1,period-1,period}) {
+			delay := u64(refresh_delay(phase,period))
+			testing.expect(t,delay>=period/4 && delay<period+period/4)
+			testing.expect_value(t,(phase+delay)%period,half)
+		}
+	}
+}

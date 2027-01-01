@@ -2,7 +2,8 @@ package cnc_ui
 
 import "base:runtime"
 import core "cnc:cnc_core"
-import application "cnc:application"
+import rendering "cnc:domain/rendering"
+import "core:math"
 import NS "vendor:darwin/AppKit"
 
 Surface :: struct {
@@ -11,9 +12,9 @@ Surface :: struct {
 	canvas: Canvas,
 	id: core.Window_ID,
 	loop: ^Surface_Loop,
-	dirty, closing, promoted: bool,
+	using schedule: rendering.Schedule,
+	shown: bool,
 	buttons: core.Mouse_Buttons,
-	burst: application.Redraw_Burst,
 	ctx: runtime.Context,
 }
 
@@ -24,7 +25,8 @@ foreign {
 	cnc_window :: proc(host: rawptr, receive: proc "c" (rawptr, ^Mac_Input) -> bool, title: cstring, w,h: i32, min_w,min_h: f32) -> ^NS.Window ---
 	cnc_show :: proc(w: ^NS.Window) ---
 	cnc_close :: proc(w: ^NS.Window) ---
-	cnc_wait :: proc(ms: i32) ---
+	cnc_prepare_drawable :: proc(canvas: rawptr) ---
+	cnc_wait_ns :: proc(ns: i64) ---
 	cnc_flush_divider :: proc(w: ^NS.Window) ---
 	cnc_wait_for_layout :: proc(w: ^NS.Window, waiting: bool) ---
 	cnc_wake :: proc() ---
@@ -68,17 +70,21 @@ run_surfaces :: proc(apps: []Surface_App) -> bool {
 		for i := 0; i < len(loop.windows); {
 			host := loop.windows[i]
 			if host.closing { destroy_surface_at(&loop,i); continue }
-			if host.dirty && !present_surface(host) { return false }
+			if host.dirty && !host.occluded && !present_surface(host) { return false }
 			i += 1
 		}
 		if len(loop.windows)==0 { return true }
-		timeout := surface_timer_timeout(&loop)
-		for host in loop.windows {
-			if (host.dirty && !host.canvas.waiting) || host.closing { timeout = 0; break }
-		}
 		objc_autoreleasePoolPop(pool)
 		pool = nil
-		cnc_wait(timeout)
+		timeout := i64(surface_timer_timeout(&loop))*1_000_000
+		now := ticks_ns()
+		for host in loop.windows {
+			if host.closing { timeout = 0; break }
+			if !host.dirty || host.occluded { continue }
+			delay := i64(max(host.wake_ns,now)-now)
+			if timeout < 0 || delay < timeout { timeout = delay }
+		}
+		cnc_wait_ns(timeout)
 	}
 }
 
@@ -90,7 +96,7 @@ create_surface :: proc(loop: ^Surface_Loop, spec: Surface_App) -> ^Surface {
 	if spec.frame == nil || next_window_id == max(core.Window_ID) { return nil }
 	next_window_id += 1
 	host := new(Surface)
-	host^ = {app = spec, id = next_window_id, loop = loop, dirty = true, ctx = context}
+	host^ = {app = spec, id = next_window_id, loop = loop, schedule = {dirty = true}, ctx = context}
 	host.window = cnc_window(host, receive_input, spec.title, spec.width if spec.width>0 else 1230,
 		spec.height if spec.height>0 else 800, spec.minimum.w, spec.minimum.h)
 	if host.window == nil || !init_canvas(&host.canvas, spec.secondary_font) {
@@ -101,7 +107,6 @@ create_surface :: proc(loop: ^Surface_Loop, spec: Surface_App) -> ^Surface {
 	append(&loop.windows,host)
 	register_surface_mailbox(loop.queue,host.id)
 	if spec.ready != nil { spec.ready(spec.user,host) }
-	if !host.closing { cnc_show(host.window) }
 	return host
 }
 
@@ -119,31 +124,68 @@ destroy_surface_at :: proc(loop: ^Surface_Loop, index: int) {
 }
 
 @(private)
+show_surface_once :: proc(host: ^Surface) {
+	if host.shown || host.closing { return }
+	host.shown = true
+	cnc_show(host.window)
+}
+
+@(private)
 present_surface :: proc(host: ^Surface) -> bool {
-	host.dirty = false
+	// Coalesce bursts at the display cadence. Other windows, posts and
+	// timers keep running while this window waits for its next deadline.
+	now := ticks_ns()
+	switch rendering.poll(&host.schedule,now) {
+	case .Sleep: return true
+	case .Prefetch:
+		cnc_wait_for_layout(host.window,true)
+		cnc_prepare_drawable(host.canvas.handle)
+		return true
+	case .Begin:
+	}
 	w,h: f32
 	cnc_size(host.window,&w,&h)
-	if w<=0 || h<=0 { return true }
-	scale := surface_scale(host)
-	spec := &host.app
-	gpu := spec.gpu && (host.promoted || !spec.adaptive || spec.animated ||
-		!application.snapshot_fits(i32(w),i32(h),i32(w*scale),i32(h*scale)) ||
-		application.record_redraw(&host.burst,ticks_ms()))
-	was_waiting := host.canvas.waiting
-	if !begin_canvas(&host.canvas,host.window,w,h,scale,gpu,spec.animated) { return false }
-	if host.canvas.waiting {
-		if !was_waiting { cnc_wait_for_layout(host.window,true) }
-		// Coalesce redraws until the worker wakes AppKit. Read the latest
-		// state and viewport only when there is a drawable to paint.
-		host.dirty = true
-		host.promoted = true
+	if w<=0 || h<=0 {
+		if rendering.resume(&host.schedule) { cnc_wait_for_layout(host.window,false) }
+		host.canvas.waiting = false
+		show_surface_once(host)
 		return true
 	}
-	host.promoted ||= host.canvas.metal
-	if was_waiting { cnc_flush_divider(host.window) }
+	scale := surface_scale(host)
+	spec := &host.app
+	gpu := host.promoted || rendering.use_gpu(&host.policy,ticks_ms(),spec.animated,
+		i32(math.ceil(w)),i32(math.ceil(h)),i32(math.ceil(w*scale)),i32(math.ceil(h*scale)))
+	// Metal needs a visible layer for drawable acquisition. Small windows
+	// can attach their first snapshot before AppKit orders them on screen.
+	if gpu { show_surface_once(host) }
+	period := u64(1e9/clamp(surface_refresh_rate(host),1,360))
+	// A dense frame that already used half a period to build can take
+	// several periods to rasterize on the CPU. Allow more GPU time there.
+	expired := rendering.allow_snapshot(&host.schedule,now)
+	if !begin_canvas(&host.canvas,host.window,w,h,scale,gpu,spec.animated,expired) { return false }
+	if host.canvas.waiting {
+		if rendering.pending(&host.schedule,ticks_ns(),period) { cnc_wait_for_layout(host.window,true) }
+		return true
+	}
+	deferred := rendering.acquired(&host.schedule,now,period,host.canvas.metal)
+	if deferred { cnc_flush_divider(host.window) }
+	build_start := ticks_ns()
 	spec.frame(spec.user,&host.canvas,{0,0,w,h})
+	host.expensive_frame = host.promoted && ticks_ns()-build_start >= period/2 &&
+	                       canvas_batch_count(&host.canvas) >= 500
+	// Count the clipped command list, including retained spans, in O(1).
+	// Time only snapshot rasterization, excluding application callbacks.
+	start := ticks_ns() if !host.promoted else 0
 	ok := cnc_finish(host.canvas.handle)
-	if was_waiting && !host.closing { cnc_wait_for_layout(host.window,false) }
+	if ok && !host.promoted {
+		elapsed := ticks_ns()-start
+		rendering.observe(&host.policy, {
+			commands=canvas_batch_count(&host.canvas), raster_ns=elapsed,
+			refresh_hz=surface_refresh_rate(host),
+		},ticks_ms())
+	}
+	if ok { show_surface_once(host) }
+	if deferred && !host.closing { cnc_wait_for_layout(host.window,false) }
 	return ok
 }
 
@@ -158,6 +200,12 @@ enable_unified_titlebar :: proc(host: ^Surface) { cnc_unify(host.window) }
 titlebar_metrics :: proc(host: ^Surface) -> (size: core.Size) {
 	cnc_title_metrics(host.window, &size.w, &size.h)
 	return
+}
+
+// Route outside clicks to the overlay's dismissal handler.
+capture_titlebar :: proc(host: ^Surface, width, height: f32) {
+	area := core.Rect{0, 0, width, height}
+	cnc_title_input(host.window, height, &area, 1)
 }
 
 titlebar_input :: proc(host: ^Surface, height: f32, controls: []core.Control) {

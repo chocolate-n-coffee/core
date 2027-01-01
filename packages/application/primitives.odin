@@ -353,6 +353,18 @@ rounded_ancestor :: proc(n:^View_Node($M)) -> ^View_Node(M) {
 }
 
 @(private)
+paint_shape :: proc(n:^View_Node($M), r:core.Rect, radius:f32, color:theme.Color, stroke:f32=0) {
+	if r.w<=0 || r.h<=0 { return }
+	if n.colors.corners==.Continuous && n.canvas.continuous_rect!=nil && radius>0 {
+		n.canvas->continuous_rect(r,radius,stroke,color)
+	} else if stroke>0 {
+		n.canvas->stroke_rect(r,stroke,color)
+	} else {
+		n.canvas->fill_rounded(r,radius,color)
+	}
+}
+
+@(private)
 paint_panel :: proc(n:^View_Node($M), style:theme.Panel_Style) {
 	c,r:=n.canvas,n.layout.bounds
 	radius:=clamp(style.radius,0,min(r.w,r.h)/2)
@@ -362,13 +374,15 @@ paint_panel :: proc(n:^View_Node($M), style:theme.Panel_Style) {
 		shadow.a=max(1,shadow.a/4)
 		for i in 1..=4 {
 			d:=style.elevation*f32(i)/4
-			c->fill_rounded({r.x-d,r.y-d+style.elevation/2,r.w+2*d,r.h+2*d},radius+d,shadow)
+			paint_shape(n,{r.x-d,r.y-d+style.elevation/2,r.w+2*d,r.h+2*d},radius+d,shadow)
 		}
 		c->set_clip(n.layout.clip)
 	}
 	b:=clamp(style.border_width,0,min(r.w,r.h)/2) if style.border.a>0 else 0
-	if b>0 { c->fill_rounded(r,radius,style.border) }
-	c->fill_rounded({r.x+b,r.y+b,r.w-2*b,r.h-2*b},max(0,radius-b),style.fill)
+	if b>0 && style.fill.a<255 && n.colors.corners==.Continuous && c.continuous_rect!=nil {
+		paint_shape(n,r,radius,style.border,b)
+	} else if b>0 { paint_shape(n,r,radius,style.border) }
+	paint_shape(n,{r.x+b,r.y+b,r.w-2*b,r.h-2*b},max(0,radius-b),style.fill)
 }
 
 // The portable canvas exposes rectangular scissors. Split just the corner
@@ -398,6 +412,9 @@ paint_clipped :: proc(n:^View_Node($M), input:core.Interaction, clip:core.Rect, 
 		mid:=(y+next)/2
 		dy:=max(0,r.y+radius-mid,mid-(r.y+r.h-radius))
 		dx:=radius-math.sqrt(max(0,radius*radius-dy*dy))
+		if parent.colors.corners==.Continuous && n.canvas.continuous_rect!=nil {
+			dx=radius-math.sqrt(math.sqrt(max(0,radius*radius*radius*radius-dy*dy*dy*dy)))
+		}
 		band:=core.Rect{r.x+dx,y,max(0,r.w-2*dx),next-y}
 		paint_clipped(n,input,core.intersect(clip,band),outer)
 		y=next

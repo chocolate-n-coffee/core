@@ -11,8 +11,7 @@ Surface_App :: struct {
 	user: rawptr,
 	frame: proc(user: rawptr, canvas: ^Canvas, viewport: Rect),
 	input: proc(user: rawptr, event: core.Input) -> bool,
-	gpu: bool,
-	adaptive, animated: bool,
+	animated: bool,
 	// Return true to handle the event and request a redraw. False allows
 	// a matching legacy input or the default action on Close_Requested.
 	native: proc(user: rawptr, host: ^Surface, event: Native_Event) -> bool,

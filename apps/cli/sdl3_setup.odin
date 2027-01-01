@@ -99,7 +99,7 @@ detect_sdl_library :: proc(library: SDL_Library, host := Host_OS.Other, allocato
 		}
 		return {}
 	}
-	if target != .Darwin && target != .Linux { return {} }
+	if target != .Linux { return {} }
 
 	if _, ok := find_on_path("pkg-config", allocator); ok {
 		if _, found := run_probe({"pkg-config", "--exists", library.pkg_config}, allocator); found {
@@ -109,8 +109,7 @@ detect_sdl_library :: proc(library: SDL_Library, host := Host_OS.Other, allocato
 		}
 	}
 
-	extension := ".dylib" if target == .Darwin else ".so"
-	filename := strings.concatenate({"lib", library.name, extension}, allocator)
+	filename := strings.concatenate({"lib", library.name, ".so"}, allocator)
 	if library_path, ok := os.lookup_env("LIBRARY_PATH", allocator); ok {
 		dirs, _ := os.split_path_list(library_path, allocator)
 		for dir in dirs {
@@ -120,36 +119,13 @@ detect_sdl_library :: proc(library: SDL_Library, host := Host_OS.Other, allocato
 		}
 	}
 
-	paths: []string
-	if target == .Darwin {
-		if _, ok := find_on_path("brew", allocator); ok {
-			if prefix, found := run_probe({"brew", "--prefix", library.formula}, allocator); found && len(prefix) > 0 {
-				dylib := strings.concatenate({prefix, "/lib/", filename}, allocator)
-				dylib0 := strings.concatenate({prefix, "/lib/lib", library.name, ".0.dylib"}, allocator)
-				if os.exists(dylib) || os.exists(dylib0) {
-					return {true, prefix}
-				}
-			}
-		}
-		paths = {
-			strings.concatenate({"/opt/homebrew/opt/", library.formula, "/lib"}, allocator),
-			"/opt/homebrew/lib",
-			strings.concatenate({"/usr/local/opt/", library.formula, "/lib"}, allocator),
-			"/usr/local/lib",
-		}
-	} else {
-		paths = {
-			"/usr/lib", "/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu",
-			"/usr/lib64", "/usr/local/lib", "/usr/local/lib64",
-		}
+	paths := [?]string{
+		"/usr/lib", "/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu",
+		"/usr/lib64", "/usr/local/lib", "/usr/local/lib64",
 	}
 	for dir in paths {
 		candidate := strings.join({dir, filename}, "/", allocator)
 		if os.is_file(candidate) { return {true, candidate} }
-	}
-	if target == .Darwin {
-		framework := strings.concatenate({"/Library/Frameworks/", library.name, ".framework"}, allocator)
-		if os.exists(framework) { return {true, framework} }
 	}
 	return {}
 }
@@ -161,27 +137,13 @@ command_option :: proc(label: string, command: []string, allocator := context.te
 sdl_install_options :: proc(
 	library: SDL_Library,
 	host: Host_OS,
-	has_brew, has_apt, has_pacman, has_dnf, has_zypper: bool,
+	has_apt, has_pacman, has_dnf, has_zypper: bool,
 	allocator := context.temp_allocator,
 ) -> []Install_Option {
 	options := make([dynamic]Install_Option, allocator)
 	switch host {
 	case .Darwin:
-		brew := command_option("Homebrew (can run now)", {"brew", "install", library.formula}, allocator)
-		if has_brew {
-			append(&options, brew)
-		} else {
-			append(&options, Install_Option{label = "Homebrew", display = brew.display})
-		}
-		append(&options, Install_Option{
-			label = "Official release (.dmg / XCFramework)",
-			display = library.releases,
-		})
-		append(&options, Install_Option{
-			label = "Build from source (CMake)",
-			display = "cmake -S . -B build && cmake --build build && sudo cmake --install build",
-		})
-
+		return nil
 	case .Linux:
 		if has_apt {
 			append(&options, command_option("Debian / Ubuntu (apt)",
@@ -268,13 +230,12 @@ check_sdl_library :: proc(library: SDL_Library, host: Host_OS) {
 		return
 	}
 
-	_, has_brew := find_on_path("brew")
 	_, has_apt := find_on_path("apt-get")
 	_, has_pacman := find_on_path("pacman")
 	_, has_dnf := find_on_path("dnf")
 	_, has_zypper := find_on_path("zypper")
 
-	options := sdl_install_options(library, host, has_brew, has_apt, has_pacman, has_dnf, has_zypper)
+	options := sdl_install_options(library, host, has_apt, has_pacman, has_dnf, has_zypper)
 	fmt.printf("\n%s (%s): not detected. Install options:\n", library.name, host_os_name(host))
 	runnable_count := 0
 	for opt, i in options {

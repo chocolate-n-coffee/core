@@ -1,5 +1,6 @@
 """Project and platform commands embedded into the CNC executable."""
 import argparse
+import functools
 import json
 import os
 from pathlib import Path
@@ -13,13 +14,16 @@ import tempfile
 import time
 
 VERSION = sys.argv.pop(1)
+CLI = sys.argv.pop(1)
 BUILD = Path("build")
 DRIVER = Path("packages/platform/macos/build.py")
-NATIVE_MAC = sys.platform == "darwin" and DRIVER.exists() and os.getenv("CNC_BACKEND") != "sdl"
+NATIVE_MAC = sys.platform == "darwin"
 
 
 def odin(command, project, *flags, **kwargs):
     if NATIVE_MAC:
+        if not DRIVER.is_file():
+            raise ValueError("Missing macos platform. Run cnc platform add macos")
         return run(sys.executable, DRIVER, command, project, *flags, **kwargs)
     return run("odin", command, project, "-collection:cnc=packages", *flags, **kwargs)
 
@@ -28,18 +32,88 @@ def run(*args, **kwargs):
     return sp.run(args, check=True, **kwargs)
 
 
-def compile_app(name, development=False):
-    target = BUILD / (name + ("-dev" if development else "-release"))
+def compile_app(name, development=False, target=None):
+    target = target or BUILD / (name + ("-dev" if development else "-release"))
     flags = ["-define:CNC_DEV=true"] if development else ["-o:speed"]
     odin("build", "apps/" + name, "-out:" + str(target), *flags,
         stdout=sys.stderr)
     return target
 
 
-def bundle(name):
-    binary = compile_app(name)
-    dest = BUILD / (name + ".app")
-    identity = os.getenv("CNC_SIGN_IDENTITY", "-")
+def app_settings(name, check_icon=True):
+    # The root [app] describes the starter. Other targets own their identity.
+    folder = Path("apps") / name
+    config = folder / "cnc.toml"
+    if name == "app" and not config.exists():
+        config = Path("cnc.toml")
+    values = {}
+    if config.exists():
+        active = False
+        for number, line in enumerate(config.read_text().splitlines(), 1):
+            line = line.strip()
+            if line.startswith("["):
+                active = line.split("#", 1)[0].strip() == "[app]"
+            elif active and line and not line.startswith("#"):
+                # Keep the generated string-only format usable on system Python 3.9.
+                match = re.fullmatch(r'(name|identifier|version|icon)\s*=\s*("(?:[^"\\]|\\.)*")\s*(?:#.*)?', line)
+                if not match or match[1] in values:
+                    raise ValueError(f"{config}:{number}: invalid or duplicate [app] setting")
+                values[match[1]] = json.loads(match[2])
+    title = values.get("name", name)
+    identifier = os.getenv("CNC_BUNDLE_ID", values.get("identifier", "local.cnc." + name.replace("_", "-")))
+    version = values.get("version", VERSION)
+    if not title.strip() or title != title.strip() or title.startswith(".") or re.search(r'[/\\:\x00-\x1f]', title):
+        raise ValueError("Invalid app name in " + str(config))
+    if not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*", identifier):
+        raise ValueError("Invalid bundle identifier")
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", version):
+        raise ValueError("Expected a numeric app version such as 1.0.0")
+    icon = config.parent / values.get("icon", "assets/icon.png")
+    if check_icon and "icon" in values and not icon.is_file():
+        raise ValueError(f"Missing app icon: {icon}")
+    return title, identifier, version, icon
+
+
+@functools.lru_cache(maxsize=1)
+def icon_bytes(source, stamp):
+    # Keep the converted icon across dev rebuilds until its source changes.
+    with tempfile.TemporaryDirectory(dir=BUILD) as folder:
+        temp = Path(folder)
+        output = temp / "AppIcon.icns"
+        make_icon(source, output, temp)
+        return output.read_bytes()
+
+
+def make_icon(source, output, temp):
+    if not source.is_file():
+        source = temp / "default.png"
+        source.write_bytes(sp.check_output([CLI, "_icon"]))
+    if source.suffix.lower() == ".icns":
+        shutil.copyfile(source, output)
+        return
+    if source.suffix.lower() != ".png":
+        raise ValueError("App icon must be a square PNG or ICNS file")
+    with source.open("rb") as f:
+        header = f.read(24)
+    if len(header) != 24 or not header.startswith(b"\x89PNG\r\n\x1a\n") or header[16:20] != header[20:24]:
+        raise ValueError(f"Expected a square PNG: {source}")
+    iconset = temp / "AppIcon.iconset"
+    iconset.mkdir()
+    for size in (16, 32, 128, 256, 512):
+        for scale in (1, 2):
+            pixels = str(size * scale)
+            suffix = "@2x" if scale == 2 else ""
+            path = iconset / f"icon_{size}x{size}{suffix}.png"
+            run("sips", "-z", pixels, pixels, source, "--out", path, stdout=sp.DEVNULL)
+    run("iconutil", "-c", "icns", iconset, "-o", output)
+
+
+def bundle(name, development=False):
+    title, identifier, version, icon = app_settings(name)
+    parent = BUILD / "dev" if development else BUILD
+    parent.mkdir(exist_ok=True)
+    dest = parent / (title + ".app")
+    identity = "-" if development else os.getenv("CNC_SIGN_IDENTITY", "-")
     with tempfile.TemporaryDirectory(dir=BUILD) as temp:
         root = Path(temp) / dest.name
         contents = root / "Contents"
@@ -47,11 +121,14 @@ def bundle(name):
         exe = contents / "MacOS" / name
         for directory in (libs, exe.parent, contents / "Resources"):
             directory.mkdir(parents=True)
-        shutil.copy2(binary, exe)
-        info = dict(CFBundleExecutable=name, CFBundleName=name, CFBundlePackageType="APPL",
-                    CFBundleIdentifier=os.getenv("CNC_BUNDLE_ID", "local.cnc." + name.replace("_", "-")),
-                    CFBundleVersion=VERSION, CFBundleShortVersionString=VERSION,
+        compile_app(name, development, exe)
+        info = dict(CFBundleExecutable=name, CFBundleName=title, CFBundleDisplayName=title, CFBundlePackageType="APPL",
+                    CFBundleIdentifier=identifier + (".dev" if development else ""),
+                    CFBundleIconFile="AppIcon.icns",
+                    CFBundleVersion=version, CFBundleShortVersionString=version,
                     NSHighResolutionCapable=True)
+        stamp = icon.stat().st_mtime_ns if icon.is_file() else None
+        (contents / "Resources/AppIcon.icns").write_bytes(icon_bytes(icon, stamp))
         (contents / "Info.plist").write_bytes(plistlib.dumps(info))
         for source in (Path("packages/cnc_ui/assets/OFL.txt"), Path("apps") / name / "assets/OFL.txt"):
             if source.exists():
@@ -97,11 +174,11 @@ def bundle(name):
         if dest.exists():
             if dest.is_symlink() or not (dest / "Contents/Resources/cnc-build").is_file():
                 raise ValueError("Preserving existing bundle " + str(dest))
-            dest.rename(Path(temp) / "previous.app")
+            dest.rename(Path(temp) / "previous-bundle")
         try:
             root.rename(dest)
         except OSError:
-            previous = Path(temp) / "previous.app"
+            previous = Path(temp) / "previous-bundle"
             if previous.exists():
                 previous.rename(dest)
             raise
@@ -121,7 +198,8 @@ def release(name):
             path = dep.strip().split(" (compatibility")[0]
             if not path.startswith(("/usr/lib/","/System/Library/","@loader_path/","@executable_path/")):
                 raise ValueError("Unresolved dependency " + path)
-    archive = BUILD / f"{name}-{VERSION}-macOS-{platform.machine()}.zip"
+    version = plistlib.loads((root / "Contents/Info.plist").read_bytes())["CFBundleVersion"]
+    archive = BUILD / f"{root.stem}-{version}-macOS-{platform.machine()}.zip"
     with tempfile.TemporaryDirectory(dir=BUILD) as folder:
         candidate = Path(folder) / archive.name
         run("ditto","-c","-k","--keepParent",root,candidate)
@@ -364,12 +442,22 @@ def dev(name, native):
     try:
         while True:
             files = [f for d in (Path("apps") / name, Path("packages")) for f in d.rglob("*") if f.is_file()]
+            if NATIVE_MAC:
+                files.append(Path("cnc.toml"))
+                try:
+                    files.append(app_settings(name, check_icon=False)[3])
+                except ValueError:
+                    pass
             stamp = {f: f.stat().st_mtime_ns for f in files if f.exists()}
             if last != stamp:
                 last = stamp
                 try:
-                    binary = compile_app(name, True)
-                except sp.CalledProcessError:
+                    if NATIVE_MAC:
+                        binary = bundle(name, True) / "Contents/MacOS" / name
+                    else:
+                        binary = compile_app(name, True)
+                except (ValueError, OSError, sp.CalledProcessError) as exc:
+                    print(exc, file=sys.stderr)
                     continue
                 if native and process and process.poll() is None:
                     try:
@@ -493,9 +581,10 @@ def main():
             raise ValueError("Usage: cnc add --path DIRECTORY")
         return add_local(Path(sys.argv[3]))
     parser = argparse.ArgumentParser(prog="cnc")
-    parser.add_argument("command", choices="doctor build dev test inspect screenshot mcp bundle release bench live profile record replay click type".split())
+    parser.add_argument("command", choices="doctor build run dev test inspect screenshot mcp bundle release bench live profile record replay click type".split())
     parser.add_argument("steps", nargs="*")
     parser.add_argument("--app")
+    parser.add_argument("--binary", action="store_true")
     parser.add_argument("--native", action="store_true")
     parser.add_argument("--target", choices=("macos", "web", "linux", "windows"))
     opts = parser.parse_intermixed_args()
@@ -504,6 +593,10 @@ def main():
     name, command = opts.app, opts.command
     if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_-]*", name):
         parser.error("Invalid app name")
+    if opts.binary and (command != "build" or opts.target == "web"):
+        parser.error("--binary requires a desktop build")
+    if command in ("run", "bundle", "release") and not NATIVE_MAC:
+        parser.error(f"{command} requires macOS")
     if command in ("build", "dev", "bundle", "release"):
         for manifest in Path("packages").glob("*/component.json"):
             component_sources(manifest.parent)
@@ -519,7 +612,10 @@ def main():
         elif not NATIVE_MAC:
             parser.error("The macos target requires macOS with the native backend enabled")
     if command == "doctor":
-        for tool in ("odin", "codesign", "install_name_tool", "otool"):
+        tools = ["odin"]
+        if NATIVE_MAC:
+            tools.extend(["codesign", "install_name_tool", "otool", "clang"])
+        for tool in tools:
             path = shutil.which(tool)
             if not path:
                 raise ValueError("Missing " + tool)
@@ -529,13 +625,7 @@ def main():
             run("clang", "--version")
             print("macOS AppKit / Core Text / Metal")
             return
-        for lib in ("SDL3", "SDL3_ttf"):
-            candidates = [Path(prefix) / "lib" / ("lib" + lib + ".dylib")
-                          for prefix in ("/opt/homebrew", "/usr/local")]
-            found = next((f for f in candidates if f.is_file()), None)
-            if not found:
-                raise ValueError("Missing " + lib)
-            print(lib, found.resolve())
+        print("Desktop builds require SDL3 and SDL3_ttf")
         return
     if command == "mcp":
         return mcp(name, opts.native, gallery, guides, stories, router_files)
@@ -544,7 +634,12 @@ def main():
         return test(opts.native)
     if command == "release":
         return release(name)
-    if command == "bundle":
+    if command == "run":
+        dest = BUILD / (app_settings(name, check_icon=False)[0] + ".app")
+        if not (dest / "Contents/Resources/cnc-build").is_file():
+            raise ValueError(f"Missing {dest}. Run cnc build --app {name} first")
+        return run("open", dest.resolve())
+    if command == "bundle" or (command == "build" and NATIVE_MAC and not opts.binary):
         return bundle(name)
     if command == "dev":
         return dev(name, opts.native)

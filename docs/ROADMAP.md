@@ -1,6 +1,6 @@
 # CNC macOS preview
 
-The CLI reports 0.0.38. Each row represents a milestone in this working tree.
+The CLI reports 0.0.40. Each row represents a milestone in this working tree.
 These are implementation checkpoints. No public releases or Git tags were created.
 
 | Version | Available | Remaining work |
@@ -48,6 +48,8 @@ These are implementation checkpoints. No public releases or Git tags were create
 | 0.0.36 | Workspace interaction APIs and seven native and web Storybook examples | Broader screen reader and touch hardware checks |
 | 0.0.37 | Typed routing, web hash history and MCP router examples | OS-level deep link registration |
 | 0.0.38 | State-only navigation starter and optional router, blocks and charts | Offline catalog with one version per package |
+| 0.0.39 | macOS app names, icons, signed bundles, Finder launch and separate development builds | Local signing by default, notarization still pending |
+| 0.0.40 | Adaptive rendering and unified macOS title bar gestures | Drag starts at 3 points. Double-click toggles zoom outside full screen. |
 
 See the [platform guide](PLATFORMS.md) for build commands and
 [backend measurements](BACKENDS.md) for the browser and Metal results.

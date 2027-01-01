@@ -52,6 +52,7 @@ Table_Column :: components.Table_Column
 Table_Row :: components.Table_Row
 table :: components.table
 indexed_list :: components.indexed_list
+tiled_list :: components.tiled_list
 virtual_list :: components.virtual_list
 Tree_Item :: components.Tree_Item
 tree :: components.tree
@@ -116,6 +117,7 @@ titlebar :: components.titlebar
 status_bar :: components.status_bar
 navigation_menu :: components.navigation_menu
 sidebar :: components.sidebar
+sidebar_container :: components.sidebar_container
 Sidebar_Options :: components.Sidebar_Options
 Sidebar_Detail :: components.Sidebar_Detail
 Menu_Group :: components.Menu_Group
@@ -160,9 +162,12 @@ Focus_Result :: components.Focus_Result
 request_focus :: components.request_focus
 Row_Interaction :: components.Row_Interaction
 Split_Options :: components.Split_Options
+Divider_Style :: components.Divider_Style
 Split_Mode :: components.Split_Mode
 split_sizes :: components.split_sizes
 Selection :: components.Selection
 select_choice :: components.select_choice
 suggestions :: components.suggestions
+Suggestion_Parts :: components.Suggestion_Parts
+suggestion_parts :: components.suggestion_parts
 panel :: components.panel

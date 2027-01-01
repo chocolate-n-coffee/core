@@ -1,6 +1,7 @@
 {
   "name": "@cnc/astro",
-  "version": "0.0.38",
+  "version": "0.0.40",
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

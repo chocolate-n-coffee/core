@@ -9,6 +9,8 @@ typedef struct { float x,y,w,h; } CNCControlRect;
 @property CGFloat headerHeight;
 @property(copy) NSData *headerControls;
 @property BOOL trackingControl;
+@property BOOL trackingHeader;
+@property(strong) NSEvent *headerPress;
 @end
 
 // Keep AppKit responsible for the standard buttons, including zoom's hover menu.
@@ -37,25 +39,58 @@ static HeaderHit headerHit(CNCWindow *w, NSPoint point) {
     return DragHit;
 }
 
+static BOOL headerShouldZoom(NSInteger clicks, HeaderHit hit, NSWindowStyleMask style) {
+    return clicks==2 && hit==DragHit && !(style & NSWindowStyleMaskFullScreen);
+}
+
 @implementation CNCWindow
+// AppKit may coalesce a quick order-out and order-in before notifying the
+// delegate. Stop scheduling immediately when the window leaves the screen.
+-(void)orderWindow:(NSWindowOrderingMode)mode relativeTo:(NSInteger)other {
+    BOOL wasVisible=self.visible;
+    [super orderWindow:mode relativeTo:other];
+    if(wasVisible==self.visible || ![self.contentView isKindOfClass:CNCView.class]) return;
+    CNCView *view=(CNCView*)self.contentView;
+    Input event={.kind=self.visible ? Revealed : Occluded};
+    if(view.host) view.receive(view.host,&event);
+}
 -(void)sendEvent:(NSEvent*)event {
-    if (_headerHeight>0) {
-        if (event.type==NSEventTypeLeftMouseDown) {
-            _trackingControl=NO;
+    if (event.type==NSEventTypeLeftMouseDown) {
+        _trackingControl=_trackingHeader=NO;
+        _headerPress=nil;
+        if (_headerHeight>0) {
             switch (headerHit(self,event.locationInWindow)) {
                 case ControlHit:
                     _trackingControl=YES;
                     [self makeKeyWindow];
                     [self.contentView mouseDown:event]; return;
                 case DragHit:
-                    [self performWindowDragWithEvent:event]; return;
+                    _trackingHeader=YES;
+                    _headerPress=event;
+                    [self makeKeyWindow]; return;
                 case SystemHit: break;
             }
-        } else if (_trackingControl && event.type==NSEventTypeLeftMouseDragged) {
-            [self.contentView mouseDragged:event]; return;
-        } else if (_trackingControl && event.type==NSEventTypeLeftMouseUp) {
-            _trackingControl=NO;
-            [self.contentView mouseUp:event]; return;
+        }
+    } else if (event.type==NSEventTypeLeftMouseDragged || event.type==NSEventTypeLeftMouseUp) {
+        BOOL released=event.type==NSEventTypeLeftMouseUp;
+        if (_trackingControl) {
+            _trackingControl=!released;
+            if (released) [self.contentView mouseUp:event];
+            else [self.contentView mouseDragged:event];
+            return;
+        }
+        if (_trackingHeader) {
+            _trackingHeader=!released;
+            NSEvent *press=_headerPress;
+            if (!press) return; // AppKit already took the drag.
+            NSPoint start=press.locationInWindow, p=event.locationInWindow;
+            BOOL moved=hypot(p.x-start.x,p.y-start.y)>=3;
+            if (!released && !moved) return;
+            // Clear before entering AppKit, which may run a nested event loop.
+            _headerPress=nil;
+            if (!released) [self performWindowDragWithEvent:press];
+            else if (!moved && headerShouldZoom(press.clickCount,headerHit(self,p),self.styleMask)) [self zoom:nil];
+            return;
         }
     }
     [super sendEvent:event];
@@ -161,6 +196,11 @@ POINTER(mouseEntered,Enter) POINTER(mouseExited,Leave)
     return [self.window convertRectToScreen:[self convertRect:rect toView:nil]];
 }
 -(BOOL)windowShouldClose:(id)sender { [self send:(Input){.kind=Close}]; return NO; }
+-(void)windowDidChangeOcclusionState:(NSNotification*)n {
+    NSWindow *window=n.object;
+    BOOL visible=window.visible && (window.occlusionState&NSWindowOcclusionStateVisible)!=0;
+    [self send:(Input){.kind=visible?Revealed:Occluded}];
+}
 -(void)windowDidEnterFullScreen:(NSNotification*)n { [self send:(Input){.kind=Redraw}]; }
 -(void)windowDidExitFullScreen:(NSNotification*)n { [self send:(Input){.kind=Redraw}]; }
 -(void)windowDidResize:(NSNotification*)n { [self send:(Input){.kind=Redraw}]; }
@@ -188,12 +228,15 @@ POINTER(mouseEntered,Enter) POINTER(mouseExited,Leave)
 
 bool cnc_start(void) {
     if(!NSThread.isMainThread) return false;
+    NSString *name=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleName"];
+    if(name.length) NSProcessInfo.processInfo.processName=name;
     [NSApplication sharedApplication];
     [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
     if(!NSApp.mainMenu) {
         NSMenu *menu=[NSMenu new], *sub=[NSMenu new];
         [menu addItemWithTitle:@"" action:nil keyEquivalent:@""].submenu=sub;
-        [sub addItemWithTitle:@"Quit" action:@selector(terminate:) keyEquivalent:@"q"];
+        NSString *quit=[@"Quit " stringByAppendingString:NSProcessInfo.processInfo.processName];
+        [sub addItemWithTitle:quit action:@selector(terminate:) keyEquivalent:@"q"];
         NSApp.mainMenu=menu;
     }
     if(!NSApp.isRunning) [NSApp finishLaunching];
@@ -203,6 +246,11 @@ bool cnc_start(void) {
 void *cnc_window(void *host,Receiver receive,const char *title,int w,int h,float minW,float minH) {
     NSRect bounds=NSMakeRect(0,0,w,h);
     NSWindow *win=[[CNCWindow alloc] initWithContentRect:bounds styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskResizable|NSWindowStyleMaskMiniaturizable backing:NSBackingStoreBuffered defer:NO];
+#ifdef CNC_BENCH_WINDOW
+    // A presentation benchmark needs a visible surface even if the
+    // terminal regains focus. Never raise an ordinary application window.
+    win.level=NSFloatingWindowLevel;
+#endif
     win.releasedWhenClosed=NO; win.title=title?@(title):@"CNC";
     CNCView *view=[[CNCView alloc] initWithFrame:bounds];
     view.wantsLayer=YES; win.contentView=view; win.delegate=view;
@@ -284,14 +332,15 @@ static void dispatchInput(NSEvent *event) {
     [view.deferred addObject:event];
 }
 
-void cnc_wait(int ms) {
+void cnc_wait_ns(int64_t ns) {
     @autoreleasepool {
-        NSDate *until=ms<0?NSDate.distantFuture:[NSDate dateWithTimeIntervalSinceNow:ms/1000.0];
+        NSDate *until=ns<0?NSDate.distantFuture:[NSDate dateWithTimeIntervalSinceNow:ns/1e9];
         NSEvent *e=[NSApp nextEventMatchingMask:NSEventMaskAny untilDate:until inMode:NSDefaultRunLoopMode dequeue:YES];
         if(e) dispatchInput(e);
         [NSApp updateWindows];
     }
 }
+void cnc_wait(int ms) { cnc_wait_ns((int64_t)ms*1000000); }
 void cnc_wake(void) {
     @autoreleasepool {
         [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0] atStart:NO];

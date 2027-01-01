@@ -72,7 +72,10 @@ view :: proc(s: Snapshot, ctx: ^Context) -> Widget {
 			commands[:2], string(query[:s.length]), proc(q: string) -> Message { return {action = .Query, query = q} },
 			s.palette, {action = .Close}),
 	}, gap = 12)
-	list := app.virtual_list(ctx,1_000_000,32,entry,selected,key = 100)
+	list := app.tiled_list(ctx,1_000_000,32,entry,proc(first,count:int,data:rawptr) -> u64 {
+		index := (cast(^int)data)^
+		return u64(index-first+1) if first <= index && index < first+count else 0
+	},selected,key = 100)
 	panel := inspector(s,ctx)
 	body := app.split_pane(ctx,list,panel,s.ratio,proc(v: f32) -> Message { return {action = .Resize, ratio = v} })
 	if !s.inspector || s.detached { body = list }

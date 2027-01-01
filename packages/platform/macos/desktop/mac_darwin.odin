@@ -37,6 +37,7 @@ publish_accessibility :: proc(host: ^ui.Surface, nodes: []app.Semantic_Node) {
 		case .Checkbox, .Switch: role = NS.AT("AXCheckBox")
 		case .Text_Field: role = NS.AT("AXTextField")
 		case .Slider: role = NS.AT("AXSlider")
+		case .Divider: role = NS.AT("AXSplitter")
 		case .Radio: role = NS.AT("AXRadioButton")
 		}
 		r := node.clip

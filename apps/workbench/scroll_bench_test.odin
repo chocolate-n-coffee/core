@@ -25,7 +25,6 @@ when #config(CNC_SCROLL_BENCH,false) {
 		spec := workbench()
 		spec.user,spec.window_name,spec.animate,spec.effect = &probe,nil,nil,nil
 		spec.view_menu,spec.tray,spec.accessibility = false,false,false
-		spec.render_mode = .GPU
 		spec.ready = proc(user: rawptr,host: ^ui.Surface,_: ^state.Actor(Snapshot,Message,int)) {
 			(cast(^Scroll_Probe)user).host = host
 		}

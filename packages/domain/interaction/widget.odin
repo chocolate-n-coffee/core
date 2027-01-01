@@ -88,7 +88,7 @@ Input :: struct {
 	shift, repeat: bool,
 }
 
-Interaction :: struct { hovered, pressed, focused: ID }
+Interaction :: struct { hovered, pressed, focused: ID, focus_visible: bool }
 Widget_Event_Kind :: enum { Hover, Press, Release, Focus, Activate, Leave, Cancel }
 Widget_Event :: struct {
 	kind: Widget_Event_Kind,
@@ -159,15 +159,16 @@ transition :: proc(before: Interaction, event: Widget_Event) -> (Interaction, ID
 	case .Press:
 		after.hovered = id
 		after.pressed = id
+		after.focus_visible = false
 		if id != 0 { after.focused = id }
 	case .Release:
 		if id != 0 && before.pressed == id { activated = id }
 		after.hovered = id
 		after.pressed = 0
-	case .Focus: after.focused = id
+	case .Focus: after.focused, after.focus_visible = id, id != 0
 	case .Activate:
 		if id != 0 {
-			after.focused = id
+			after.focused, after.focus_visible = id, true
 			activated = id
 		}
 	case .Leave:

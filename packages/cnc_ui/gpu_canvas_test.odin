@@ -9,12 +9,8 @@ import sdl "vendor:sdl3"
 canvas_shader_selection :: proc(t: ^testing.T) {
 	testing.expect(t, canvas_shader_format({.SPIRV}) == {.SPIRV})
 	testing.expect(t, canvas_shader_format({.DXIL}) == {})
-	when ODIN_OS == .Darwin {
-		testing.expect(t, canvas_shader_format({.MSL, .SPIRV}) == {.MSL})
-	} else {
-		testing.expect(t, canvas_shader_format({.MSL, .SPIRV}) == {.SPIRV})
-		testing.expect(t, canvas_shader_format({.MSL}) == {})
-	}
+	testing.expect(t, canvas_shader_format({.MSL, .SPIRV}) == {.SPIRV})
+	testing.expect(t, canvas_shader_format({.MSL}) == {})
 }
 
 when #config(CNC_GPU_SMOKE, false) {

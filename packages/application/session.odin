@@ -25,7 +25,7 @@ Session :: struct($M: typeid) {
 	drag_x: f32,
 	pointer_x, pointer_y: f32,
 	pointer_valid: bool,
-	modal_history: [dynamic]core.ID,
+	modal_history: [dynamic]core.Interaction,
 	observed: map[^Row_Interaction]bool,
 	frame_number: u64,
 	profile: Frame_Profile,
